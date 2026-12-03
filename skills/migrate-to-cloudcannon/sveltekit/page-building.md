@@ -4,17 +4,17 @@ Read [../page-building.md](../page-building.md) first. This file covers only the
 
 ## Pages collection
 
-| Rule                 | Value                                                                                                                                                                                            |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Folder               | `content/pages/`, one `.md` file per page, read in a server `load` — see [content.md § Read files in server loads](content.md#read-files-in-server-loads)                                        |
-| Home page            | `content/pages/index.md`, at path `/` — see [../page-building.md § Common mistakes](../page-building.md#common-mistakes)                                                                         |
-| Pages editors create | Rendered by `src/routes/[...slug]/`                                                                                                                                                              |
-| Collection `url`     | `/[full_slug]`, or `/[full_slug]/` under `trailingSlash = "always"` — see [cloudcannon-configuration/sveltekit/collection-urls.md](../../cloudcannon-configuration/sveltekit/collection-urls.md) |
+| Rule                 | Value                                                                                                                                                                                                                         |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Folder               | `content/pages/`, one `.md` file per page, read in a server `load` — see [content.md § Read files in server loads](content.md#read-files-in-server-loads), or another folder when an existing loader already globs `content/` |
+| Home page            | `content/pages/index.md`, at path `/` — see [../page-building.md § Common mistakes](../page-building.md#common-mistakes)                                                                                                      |
+| Pages editors create | Rendered by `src/routes/[...slug]/`                                                                                                                                                                                           |
+| Collection `url`     | `/[full_slug]`, or `/[full_slug]/` under `trailingSlash = "always"` — see [cloudcannon-configuration/sveltekit/collection-urls.md](../../cloudcannon-configuration/sveltekit/collection-urls.md)                              |
 
 ### Steps
 
 1. **Create** `content/pages/` and move each page's content from its route into `<slug>.md`, named after the route folder (`src/routes/about/+page.svelte` → `about.md`, `src/routes/+page.svelte` → `index.md`). Add `_schema: <key>` to each file that doesn't use the `default` schema ([schemas.md § `default` and `_schema`](../../cloudcannon-configuration/schemas.md#default-and-_schema)).
-2. **Add** `src/routes/[...slug]/` to render every file in the collection, then delete the route folders it replaces (`about/`, and the root `+page.svelte`). A route folder that stays wins over the rest route for its path.
+2. **Add** `src/routes/[...slug]/` to render every file in the collection, then delete the route folders it replaces (`about/`, and the root `+page.svelte`). A route folder that stays wins over the rest route for its path. Move components the deleted folders hold into `src/lib/components/`, and update the imports of any route that still uses them. When the live site keeps a server adapter, export `prerender = true` from the rest route if those pages prerendered on the live site; the root layout prerenders only in the CloudCannon build.
 
    ```js
    // src/routes/[...slug]/+page.server.js
@@ -74,9 +74,11 @@ Read [../page-building.md](../page-building.md) first. This file covers only the
    }
    ```
 
-   The page reads fields from `data.meta`, and renders the body as `<data.Body />` (Svelte 5) or `<svelte:component this={data.Body} />` (Svelte 3 and 4).
+   The page reads fields from `data.meta`, and renders the body as `<data.Body />` (Svelte 5) or `<svelte:component this={data.Body} />` (Svelte 3 and 4). mdsx files load the same way. The glob imports files outside `src/`, so add the folder to `server.fs.allow` — see [content.md § Folders the browser imports](content.md#folders-the-browser-imports).
 
-3. **Keep** `entries` reading the same folder as `load`, so a page an editor creates is built with no link to it — see [cloudcannon-configuration/sveltekit/configuration.md § Every page must be prerendered](../../cloudcannon-configuration/sveltekit/configuration.md#every-page-must-be-prerendered). Map `index` to the empty slug: left as `index`, it builds a second home page at `/index`.
+   A page that also needs server data, such as a home page that lists posts, gets a `+page.server.js` beside `+page.js` that returns it. The universal `load` receives it as `data` and returns it with the page.
+
+3. **Keep** `entries` reading the same folder as `load`, so a page an editor creates is built with no link to it — see [cloudcannon-configuration/sveltekit/configuration.md § Every page must be prerendered](../../cloudcannon-configuration/sveltekit/configuration.md#every-page-must-be-prerendered). Map `index` to the empty slug: left as `index`, it builds a second home page at `/index`. When files in the folder have their own routes (a blog index with a fixed schema), leave them out of `entries` and 404 them in `load`, or the rest route builds a second copy.
 
 ## Array-based page builder
 
@@ -116,7 +118,7 @@ Block components are registered components, so they follow the rule in [cloudcan
 
 ### Blocks
 
-A thin renderer shared by every page that renders `content_blocks`. Phase 3 writes it without the `data-editable` wrappers, rendering each block straight from the map. Phase 4 adds the wrappers below once the section census covers the page:
+A thin renderer shared by every page that renders `content_blocks`. Phase 3 writes the wrapper elements below without their `data-*` attributes, so the markup doesn't change between phases. Phase 4 adds the attributes once the section census covers the page:
 
 ```svelte
 <!-- src/lib/components/Blocks.svelte -->

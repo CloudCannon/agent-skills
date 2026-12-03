@@ -43,6 +43,8 @@ Each check names an element you found in the site's source or built output. Name
   - Saved changes land in the expected files in git
   - For each file the [round-trip check](content.md#round-trip-check) left for the user, a save from the Content Editor after a one-word edit shows only that word changed in the body's git diff
 
+Close by telling the user that `.cloudcannon/migration/` keeps the working files, such as build logs, for comparing against if a check fails, and that they can go once the user has signed off.
+
 ## What to ask the user to send back
 
 Concrete signals: the exact command run, CloudCannon build log snippets if the remote build failed, the page URL and what they clicked if the editor misbehaved, or a short description of what differs from expected.

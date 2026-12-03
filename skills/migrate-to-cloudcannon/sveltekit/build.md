@@ -11,6 +11,7 @@ Read [../build.md](../build.md) first, and work through its checklist. This file
 - [ ] **Counting regions.** `grep -rhoE 'data-editable="[a-z_-]+' build --include='*.html' | sort | uniq -c` lists each region type. `_dynamic` is the `EditableRegions` root, one per page, not a region.
 - [ ] **Images load.** Every `<img>` in `build/` points at a file under `build/` or a real remote host.
 - [ ] **Client navigation.** Run `npm run preview`, which serves the prerendered pages from the build, and follow a link from the home page to a content page: it renders with no console error. A page with a server `load` gets its data from its `__data.json`; a page with only universal loads runs them in the browser.
+- [ ] **No 403s in dev.** During [../build.md § No hydration errors](../build.md#build-verification-checklist), also follow a link between two pages and check the network log for a 403 → [content.md § Folders the browser imports](content.md#folders-the-browser-imports).
 
 ## CloudCannon build command
 

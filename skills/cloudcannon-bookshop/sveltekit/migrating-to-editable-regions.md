@@ -55,9 +55,9 @@ The eager glob imports every component, and each one's CSS then reaches every pa
 | `<Bookshop shared="page" content_blocks={…} />`              | The `Blocks` renderer over `blockMap` — [migrate-to-cloudcannon/sveltekit/page-building.md § Blocks](../../migrate-to-cloudcannon/sveltekit/page-building.md#blocks). It throws on an unknown `_type`, so a missed rename fails the build |
 | `<Bookshop {...block} />` inside other helpers or components | The component from the map: `<svelte:component this={blockMap[block._type]} {...block} />` on Svelte 3 and 4, a capitalised `{@const}` on Svelte 5                                                                                        |
 | `<Bookshop component="home/hero" {...props} />`              | A direct import of that component                                                                                                                                                                                                         |
-| `trackBookshopLiveData(…)` around page data                  | The data itself. The page renders straight from `data`                                                                                                                                                                                    |
+| `trackBookshopLiveData(…)` around page data                  | The data itself. The page renders straight from `data`; the connector call around it goes in the same edit, before step 4 removes the package                                                                                             |
 
-Each component keeps the block's fields as props, as `<Bookshop>` passed them.
+Each component keeps the block's fields as props, as `<Bookshop>` passed them. On Svelte 3 and 4 the dev server warns about the undeclared `_type` prop; the warning is harmless.
 
 ## Removing the setup
 

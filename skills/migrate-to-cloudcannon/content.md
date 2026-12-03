@@ -15,7 +15,7 @@ Skip content changes when the audit shows content is already well-structured: co
 Before the first edit in this phase, save a build of the working tree to compare each change against. If the SSG's audit saved a parity baseline, use that one.
 
 1. **Build** the working tree with the site's full build.
-2. **Copy** the output's HTML files to a gitignored folder, such as `.parity-baseline/` added to `.gitignore`.
+2. **Copy** the output's HTML files to `.cloudcannon/migration/parity-baseline/` — see [orchestration.md § Working files](orchestration.md#working-files).
 3. **Compare** each changed page against its baseline copy on these fields, not with a raw HTML diff:
    - visible text
    - link `href`s
@@ -25,6 +25,15 @@ Before the first edit in this phase, save a build of the working tree to compare
 4. **Compare** the text of the other files the build writes for readers — feeds, sitemaps, `llms.txt` — the same way.
 
 **Why:** hashed asset names and markup changes fill a raw diff, and hide the content that went missing.
+
+Expected differences, which aren't content loss:
+
+- **Whitespace** between items a loop now renders, or between flex and grid children. Compare text with whitespace collapsed.
+- **Region elements** (`<editable-text>` and the rest) wrapping inline text. Unwrap them before extracting text.
+- **Text built from raw source** (search indexes, `llms` files) where component syntax left the body.
+- **Dates** parsed in local time, which shift with the build machine's time zone.
+
+When a change should leave the output identical (removing an old CMS integration), a full-markup diff with build hashes stripped is stricter and simpler.
 
 ## Round-trip check
 
@@ -48,7 +57,7 @@ Work through these checks for every migration. Document findings even when no ch
 - **Defaults written into files.** A default the SSG or template fills in at build time is invisible to editors: they see what the file holds, so a file without the key shows an empty input. Write commonly used defaults into the files.
 - **Every key in the schema.** Each key any file uses is in the collection's schema file, and each key whose schema default would change behaviour (`draft: true`) is explicit in existing files — see [configuration-gotchas.md § The first edit writes every schema key](../cloudcannon-configuration/configuration-gotchas.md#the-first-edit-writes-every-schema-key).
 - **`draft`.** If the site filters on `draft`, write `draft: false` on published content so the sidebar shows the switch consistently. Collections with a `draft` field default to the content editor (`editor: content` on add options, or `_enabled_editors` starting with `content`): draft pages aren't built, so the visual editor has no page to preview.
-- **Dates.** One format across a collection, ISO 8601 (`2022-04-04T05:00:00Z`) by default. The SSG may parse several, but editors see whatever the file holds.
+- **Dates.** One format across a collection, ISO 8601 (`2022-04-04T05:00:00Z`) by default. The SSG may parse several, but editors see whatever the file holds. A YAML parser turns an unquoted timestamp into a `Date` object, so grep the templates for string methods on date fields (`.split`, `.slice`) before normalising.
 - **Image paths.** One convention per input, matching how the template reads it. The SSG's `content.md` and configuration files give the paths.
 
 ### Field naming

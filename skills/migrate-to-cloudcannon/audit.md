@@ -4,6 +4,8 @@ The SSG-agnostic parts of Phase 1. The audit procedure itself is per SSG — [as
 
 ## Site-wide facts
 
+**Add** `.cloudcannon/migration/*` and `!.cloudcannon/migration/*.md` to `.gitignore` before writing anything else to that folder.
+
 Record for every site:
 
 - **Package manager and version** — see [build-commands.md § Package manager](../cloudcannon-configuration/build-commands.md#package-manager).
@@ -17,11 +19,20 @@ Record for every site:
 
 Keep pages with forms, and make their content editable like any other page. CloudCannon handles form submissions, so a form is never a reason to leave a page out.
 
-| Case                              | What the form submits to                                                                                                                                                                                 |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| CloudCannon hosts the site        | A CloudCannon Inbox: `method="post"` and a hidden `inbox_key` field — see [Connecting your site to an Inbox](https://cloudcannon.com/documentation/developer-articles/connecting-your-site-to-an-inbox/) |
-| The live site is hosted elsewhere | Its own backend on the live site. In the CloudCannon build, an Inbox as above, switched on a variable only that build sets — see [server-features.md](../cloudcannon-configuration/server-features.md)   |
-| Sign-in, sign-up or account forms | They need a server, so the live site stays on a host that runs them. In the CloudCannon build, render them as editing fallbacks                                                                          |
+| Case                              | What the form submits to                                                                                                                                                                               |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| CloudCannon hosts the site        | A CloudCannon Inbox: `method="post"` and the fields below — see [Connecting your site to an Inbox](https://cloudcannon.com/documentation/developer-articles/connecting-your-site-to-an-inbox/)         |
+| The live site is hosted elsewhere | Its own backend on the live site. In the CloudCannon build, an Inbox as above, switched on a variable only that build sets — see [server-features.md](../cloudcannon-configuration/server-features.md) |
+| Sign-in, sign-up or account forms | They need a server, so the live site stays on a host that runs them. In the CloudCannon build, render them as editing fallbacks                                                                        |
+
+An Inbox form:
+
+- **Sets** `action` to the page the visitor lands on after submitting, such as a thank-you page or the form's own page.
+- **Adds** a hidden `inbox_key` field only to send to a named Inbox. Without it, submissions go to the site's default Inbox.
+- **Adds** a hidden `_gotcha` field. CloudCannon rejects a submission that fills it.
+- **Switches off** submit handlers that post with JavaScript to the site's own backend (SvelteKit's `use:enhance`, form libraries) in the CloudCannon build, so the browser posts the form natively.
+
+Phase 3 wires the Inbox form, since it changes the page's markup.
 
 ## Existing hydration errors
 
@@ -100,7 +111,7 @@ Two more checks per page template. The SSG's audit guide gives the form each tak
 
 ## Markdown-extension syntax
 
-List the markdown plugins that add syntax (remark, rehype or markdown-it plugins, and the SSG's own extensions). Then grep the content folders for each form they add, with `grep -rnE '<pattern>' <content dirs>`:
+List the markdown plugins that add syntax (remark, rehype or markdown-it plugins, and the SSG's own extensions). Then grep the content folders for each form they add, with `grep -rnE '<pattern>' <content dirs>`. Check each hit is outside fenced code, where the same characters are literal (`$$` in a code sample):
 
 | Form                     | Pattern                     |
 | ------------------------ | --------------------------- |

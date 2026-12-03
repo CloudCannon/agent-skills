@@ -512,7 +512,7 @@ import "@cloudcannon/editable-regions/astro-vue-renderer";
 import "@cloudcannon/editable-regions/astro-svelte-renderer";
 ```
 
-Import only the renderers for frameworks the site uses — each pulls its framework into the editor bundle. A component with a `client:*` directive is mounted in the browser after the re-render rather than rendered to a string, so it shows its client-side state, not the server output.
+Import only the renderers for frameworks used inside registered components — each pulls its framework into the editor bundle. A component with a `client:*` directive is mounted in the browser after the re-render rather than rendered to a string, so it shows its client-side state, not the server output.
 
 **State resets in islands too.** A `client:*` island inside a registered Astro component mounts as a new app on every re-render, so its state resets after every edit, as a registered React, Vue or Svelte component's does → [../visual-editing-reference.md § React, Vue and Svelte components](../visual-editing-reference.md#react-vue-and-svelte-components).
 

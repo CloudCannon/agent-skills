@@ -15,6 +15,20 @@ Keep a site's existing folders when it has them. Every path in the CloudCannon c
 
 **Use JSON imports for shared settings.** An import is synchronous and works in any component, including one the Visual Editor re-renders in the browser; a `load` result reaches a component only through props.
 
+### Folders the browser imports
+
+**MUST:** add every folder outside `src/` that browser code imports to `server.fs.allow` in `vite.config.*`. That covers a JSON import in a component (`data/`) and a universal `load` that imports content files (mdsvex pages in `content/pages/`).
+
+```js
+// vite.config.js
+export default defineConfig({
+  plugins: [sveltekit()],
+  server: { fs: { allow: ["content", "data"] } },
+});
+```
+
+**Why:** SvelteKit sets Vite's `server.fs.allow` to `src`, `node_modules` and its own folders, so `npm run dev` refuses any other folder with a 403. Pages then fail to hydrate with "Failed to fetch dynamically imported module", or show the 404. The build bundles the files and passes, so only the dev server shows it. Files read with `node:fs` in a server `load` don't need it.
+
 ## Read files in server loads
 
 **MUST:** read and parse content files in `+page.server.js`, `+layout.server.js` or a module only they import, never in a universal `+page.js` or a component.
@@ -50,6 +64,8 @@ export function getPage(slug) {
 ```
 
 Paths resolve from the site root, where the build runs. Modules under `src/lib/server/` can only be imported by server code; SvelteKit fails the build otherwise.
+
+When the live site keeps a server adapter and some route reading content still renders on demand, read the files with `import.meta.glob("/content/pages/**/*.md", { query: "?raw", import: "default", eager: true })` instead of `node:fs`. The build bundles them, so the route works on a host with no file system (Cloudflare, edge functions), where `gray-matter` also needs a `Buffer` polyfill.
 
 ## mdsvex
 

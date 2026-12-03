@@ -4,7 +4,7 @@ SvelteKit deltas from [../visual-editing-reference.md](../visual-editing-referen
 
 ## Registered components
 
-**MUST:** give every registered component, and everything it renders, its data through props. None of them reads data from a `load`, a JSON or module import, a store, or `getContext`.
+**MUST:** give every registered component, and everything it renders, its data through props. None of them reads data from a `load`, a JSON or module import, a store, or `getContext`. The one exception is a lookup by a picked key into a read-only snapshot → [../visual-editing-reference.md § Content from an external system](../visual-editing-reference.md#content-from-an-external-system).
 **Why:** the editor re-renders the component on its own, with the values from the file being edited. Data it reads any other way is the build's copy, so an edit doesn't show; a value from `getContext` is `undefined`, and the re-render throws.
 
 SvelteKit's `$app/state`, `$app/stores`, `$app/navigation`, `$app/environment` and `$app/paths` work in registered components. A `+page.svelte` or `+layout.svelte` is never registered: it gets its data from `load`, so its sections move into components that take props.
@@ -49,10 +49,10 @@ SvelteKit has no `ENV_CLIENT`. Registered components render in the site's own cl
 
 ## Markdown bodies
 
-| The body renders as                                                 | Region                                                                                                                                                 |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| An mdsvex component (`<data.content />`, `<svelte:component this>`) | `data-editable="text" data-type="block" data-prop="@content"` on the element around the component, with the body's styling class on that element       |
-| An HTML string from a markdown parser (`{@html data.html}`)         | The same region on the `{@html}` host — see [../svelte/visual-editing-reference.md § Text editing](../svelte/visual-editing-reference.md#text-editing) |
+| The body renders as                                                         | Region                                                                                                                                                                                                                                            |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An mdsvex or mdsx component (`<data.content />`, `<svelte:component this>`) | `data-editable="text" data-prop="@content"` on the element around the component, with the body's styling class on that element; `data-defer-mount` → [../visual-editing-reference.md § Text editing](../visual-editing-reference.md#text-editing) |
+| An HTML string from a markdown parser (`{@html data.html}`)                 | The same region on the `{@html}` host — see [../svelte/visual-editing-reference.md § Text editing](../svelte/visual-editing-reference.md#text-editing)                                                                                            |
 
 An mdsvex body that uses Svelte components needs snippets for each one first → [cloudcannon-snippets/sveltekit/overview.md](../../cloudcannon-snippets/sveltekit/overview.md). A body whose components have no snippets stays out of the region.
 

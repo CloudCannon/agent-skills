@@ -235,6 +235,10 @@ Templates should read a key's value, not test whether it exists. Where a templat
 - **Leave** the key out of the schema only when the template can't change, such as one a theme owns.
 - **Say** "the first edit", not "the first save": on the local dev server every edit is written to disk at once.
 
+To give new files a different default (`draft: true`), first write the current meaning into every existing file (`draft: false`), then change the schema's default.
+
+The first edit also writes `_schema` — see [schemas.md § `default` and `_schema`](schemas.md#default-and-_schema).
+
 The SSG's gotchas file gives the grep for its template syntax, where it has one — Hugo: [hugo/configuration-gotchas.md § Booleans compared as strings](hugo/configuration-gotchas.md#booleans-compared-as-strings).
 
 ### Dated content: `instance_value: NOW`

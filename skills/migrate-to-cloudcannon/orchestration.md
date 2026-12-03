@@ -23,6 +23,8 @@ How the main agent runs a migration: it orchestrates, and each phase runs in a s
 
 **User rules about agents:** when the user's instructions ask for approval before launching agents, ask once before Phase 1: name the phases and say each runs in its own subagent. Once approved, dispatch without asking again.
 
+**Orchestrator dispatched as a subagent:** the caller's brief stands in for the user. Its approval covers the phase subagents, and blocking questions go back to the caller in the return.
+
 ## Dispatch brief
 
 Give each subagent:
@@ -58,7 +60,9 @@ At most 10 lines:
 
 ## Working files
 
-Keep files that phases share but the site doesn't need — the parity baseline, build logs, downloaded schemas — in one gitignored folder, and record each file's path in the note of the phase that wrote it. A later phase writes its own files under new names, never over an earlier phase's. Delete the folder at handoff, once Phase 5 no longer needs it.
+Keep files that phases share but the site doesn't need — the parity baseline, build logs, downloaded schemas, scripts — in `.cloudcannon/migration/`, beside the phase notes. The audit gitignores every working file there and keeps the notes tracked — see [audit.md § Site-wide facts](audit.md#site-wide-facts). Record each file's path in the note of the phase that wrote it. A later phase writes its own files under new names, never over an earlier phase's.
+
+Keep the folder at handoff. The user needs the baselines and logs if a check in CloudCannon fails; the handoff tells them to delete it once they've signed off.
 
 ## Verification
 
@@ -79,7 +83,7 @@ Evaluate at the end of Phase 1, against `.cloudcannon/migration/audit.md`:
 | --------------------------------------------------------------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------- |
 | Total pages — each backed by a content file or a static route; generated listing, taxonomy and pagination pages don't count | > 30      | Audit § Pages and routing                                                    |
 | Hardcoded template → YAML conversions                                                                                       | > 15      | Audit census table rows recommending page-builder or fixed-schema collection |
-| Distinct collections                                                                                                        | > 5       | Audit § Content collections + new collections from census                    |
+| Distinct collections — each with its own schema; data files don't count, and collections sharing one schema count once      | > 5       | Audit § Content collections + new collections from census                    |
 
 If any 2 are tripped, the audit subagent writes `.cloudcannon/migration/plan.md` from the template below. The orchestrator shows the user the chunk list in a few lines and waits for a go before Phase 2.
 
@@ -124,4 +128,4 @@ Each row is one subagent dispatch, run in order. Phases 2 and 5 are one row each
 
 ## Repetition → script
 
-After migrating 2 entries of the same shape, write a throwaway script for the rest. 23 hand-conversions of the same article shape is wasted tokens and an error multiplier.
+After migrating 2 entries of the same shape, write a throwaway script for the rest. 23 hand-conversions of the same article shape is wasted tokens and an error multiplier. Grep the variants of the shape across every file before writing it, and make it safe to run twice: a pattern that seems uniform usually has a few spaced or one-off forms a literal replace breaks.

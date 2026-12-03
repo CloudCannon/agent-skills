@@ -66,3 +66,5 @@ Write a `<template>` blueprint as plain markup in the component. Svelte keeps it
 
 **MUST NOT:** read `getContext` in a registered component, or in anything it renders, for a value a parent component sets.
 **Why:** the registration function mounts the component on its own, with no parent, so `getContext` returns `undefined` and the re-render throws. Pass the value as a prop instead.
+
+UI-library components read context too: a tooltip, popover or sidebar root can throw without the provider a layout renders (bits-ui's `Tooltip.Root` needs `Tooltip.Provider`). Grep the registered tree for library roots like these, and render the provider inside the registered component.

@@ -11,7 +11,7 @@ This guide covers SvelteKit 1 and 2, on Svelte 3, 4 or 5. The CloudCannon build 
 
 [audit.md § 1](audit.md#1-static-output-readiness) lists what decides which one a site is.
 
-A site with an earlier CloudCannon setup (Bookshop, or the Svelte connector) keeps it until Phase 4 replaces it; [audit.md § Earlier CloudCannon setup](audit.md#earlier-cloudcannon-setup) routes it.
+A site with an earlier CloudCannon setup keeps it until a later phase replaces it: Bookshop in Phase 3, the Svelte connector in Phase 4; [audit.md § Earlier CloudCannon setup](audit.md#earlier-cloudcannon-setup) routes it.
 
 ## Quick checks
 
@@ -20,7 +20,7 @@ Run these from the site root before the audit, and record the output in `.cloudc
 - **Versions** — Svelte, SvelteKit, Vite, the adapter and the markdown tooling:
 
   ```sh
-  grep -nE '"(svelte|@sveltejs/[a-z-]+|vite|mdsvex|marked|velite|@content-collections/[a-z-]+)"' package.json
+  grep -nE '"(svelte|@sveltejs/[a-z-]+|vite|mdsvex|mdsx|marked|velite|@content-collections/[a-z-]+)"' package.json
   ```
 
 - **SvelteKit config** — the adapter, prerender settings, file extensions and preprocessors:
@@ -64,13 +64,15 @@ Run these from the site root before the audit, and record the output in `.cloudc
 - **Content and data files:**
 
   ```sh
-  find . \( -name '*.md' -o -name '*.svx' -o -name '*.json' -o -name '*.yml' -o -name '*.yaml' \) \
+  find . -type f \( -name '*.md' -o -name '*.svx' -o -name '*.json' -o -name '*.yml' -o -name '*.yaml' \) \
     -not -path '*/.*' -not -path '*/node_modules/*' -not -path './build/*' \
     -not -name 'package*.json' -not -name 'tsconfig*.json' -not -name 'pnpm-*.yaml' \
     -not -path './README.md' -not -path './CHANGELOG.md'
   ```
 
-- **The unchanged build** — install dependencies, run the build, and keep the log. Under `adapter-static`, the HTML files in `build/` are the baseline page list the migration must keep:
+  Add a `-not -path` for each generated folder the site gitignores, such as a component registry.
+
+- **The unchanged build** — install dependencies, run the build with a placeholder for every `$env/static/*` name, and keep the log. Under `adapter-static`, the HTML files in `build/` are the baseline page list the migration must keep:
 
   ```sh
   mkdir -p .cloudcannon/migration
@@ -78,7 +80,7 @@ Run these from the site root before the audit, and record the output in `.cloudc
   find build -name '*.html' | sort
   ```
 
-  Under another adapter, the build writes a server app; list the routes under `src/routes` as the baseline instead.
+  Under another adapter, the build writes a server app, and the prerendered pages are in `.svelte-kit/output/prerendered/pages/`. List those as the baseline, plus the routes under `src/routes` that render on demand. Copy the prerendered folder to `.cloudcannon/migration/parity-baseline/`, the baseline [../content.md § Parity baseline](../content.md#parity-baseline) compares against.
 
 ## Phases
 

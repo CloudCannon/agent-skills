@@ -29,6 +29,13 @@ SvelteKit sets `trailingSlash` as a page option, exported from a `+layout.js`, `
 
 The `.html` layout follows [../collection-urls.md § Pages built as `.html` files](../collection-urls.md#pages-built-as-html-files). A route folder with its own `+page.svelte` below the root (`src/routes/blog/`) builds as `build/blog.html`. When a collection has an `index` file for such a page, export `trailingSlash = "always"` from the root `+layout.js` after asking the user.
 
+After switching to `"always"`, check:
+
+- **Rest params**: strip the trailing slash from `params.path` (`about/`) before looking a file up by it, or the lookup misses and the prerender fails.
+- **Relative links in content**: `./other-page` now resolves one level deeper; make them absolute.
+- **Code that builds paths**: scripts that read `<path>.html` from the build, and code that appends to `url.pathname`.
+- **Active-link checks**: an exact `pathname === href` no longer matches.
+
 When routes set different values, each collection follows the value on its own route.
 
 ## The home page

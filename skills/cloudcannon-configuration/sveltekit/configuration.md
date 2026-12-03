@@ -19,14 +19,14 @@ npx @cloudcannon/cli configure generate --auto --initial-site-settings --ssg sve
 
 ### Build settings (`.cloudcannon/initial-site-settings.json`)
 
-| Key                           | Value                                                                                                                                                                                         |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ssg`                         | `"sveltekit"`                                                                                                                                                                                 |
-| `build.install_command`       | See [../build-commands.md § Package manager](../build-commands.md#package-manager)                                                                                                            |
-| `build.build_command`         | The `build` script with the site's package manager (`npm run build`, `pnpm build`), where `build` runs `vite build` plus every pre- and post-build step                                       |
-| `build.output_path`           | `"build"`, or the `pages` option the site passes to `adapter-static`                                                                                                                          |
-| `build.node_version`          | See [../build-commands.md § Node version](../build-commands.md#node-version)                                                                                                                  |
-| `build.environment_variables` | `PUBLIC_CLOUDCANNON_BUILD` when the live site needs a server, and a placeholder for each `$env/static/private` name the build imports — see [§ Environment variables](#environment-variables) |
+| Key                           | Value                                                                                                                                                                                   |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ssg`                         | `"sveltekit"`                                                                                                                                                                           |
+| `build.install_command`       | See [../build-commands.md § Package manager](../build-commands.md#package-manager)                                                                                                      |
+| `build.build_command`         | The `build` script with the site's package manager (`npm run build`, `pnpm build`), where `build` runs `vite build` plus every pre- and post-build step                                 |
+| `build.output_path`           | `"build"`, or the `pages` option the site passes to `adapter-static`                                                                                                                    |
+| `build.node_version`          | See [../build-commands.md § Node version](../build-commands.md#node-version)                                                                                                            |
+| `build.environment_variables` | `PUBLIC_CLOUDCANNON_BUILD` when the live site needs a server, and a placeholder for each `$env/static/*` name the build imports — see [§ Environment variables](#environment-variables) |
 
 ## Static output
 
@@ -53,7 +53,7 @@ A `+page.server.js` `load` with none of these prerenders: it runs at build time.
 **MUST:** make every page a collection file builds reachable to the prerender. SvelteKit prerenders the routes in `kit.prerender.entries` (`"*"` by default: every route without a parameter), then every page it finds by following `<a href>` links. A `[slug]` page that nothing links to isn't built, with no warning.
 **Why:** an unbuilt page has no HTML for the Visual Editor to open. A new file an editor creates is the usual case: it builds only once a list page links to it.
 
-Export `entries` from every dynamic route whose pages come from content files, reading the same files the `load` reads:
+Export `entries` from every dynamic route whose pages come from content files, reading the same files the `load` reads. Kit reads a route's `entries` from 1.16.0; on an older Kit 1 it ignores the export, so build the list in `kit.prerender.entries` in `svelte.config.js` instead, reading the folders with `node:fs`:
 
 ```js
 // src/routes/blog/[slug]/+page.js
@@ -63,7 +63,7 @@ export function entries() {
 }
 ```
 
-A dynamic route that `entries` and links never reach fails the build with "marked as prerenderable, but were not prerendered" (`prerender.handleUnseenRoutes`, default `"fail"`). An `entries` that can return an empty list hits this, such as pagination over a folder with few files: always return the first page.
+A dynamic route that `entries` and links never reach fails the build with "marked as prerenderable, but were not prerendered" (`prerender.handleUnseenRoutes`, default `"fail"`). An `entries` that can return an empty list hits this, such as pagination over a folder with few files: always return the first page. For a `[slug]` route over a folder that can be empty, export `prerender = files.length > 0` from the route instead.
 
 **MUST NOT:** rely on a successful build alone. `prerender.handleHttpError: "warn"` and `adapter-static({ strict: false })` both let the build pass with pages missing; check the build against every file → [collection-urls.md § Listing the build](collection-urls.md#listing-the-build).
 
@@ -84,14 +84,37 @@ export default {
 };
 ```
 
-`strict: false` lets the build leave out routes with `prerender = false`. Then gate each change in a server file, where `process.env` is readable:
+`strict: false` lets the build leave out routes with `prerender = false`.
 
-| Change                               | Where                                                                                                                                                                                              |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Prerender editors' pages             | The root `+layout.server.js`: `export const prerender = cloudcannonBuild \|\| <the site's value>`                                                                                                  |
-| Pass the flag to components          | The same file: `export const load = () => ({ cloudcannonBuild })`, read as `data.cloudcannonBuild` in pages and layouts                                                                            |
-| Prerender a page with form `actions` | Its `+page.server.js`: `export const actions = cloudcannonBuild ? undefined : { … }`; the form then follows [migrate-to-cloudcannon/audit.md § Forms](../../migrate-to-cloudcannon/audit.md#forms) |
-| Leave out a route editors don't open | Keep its `prerender = false`; `strict: false` skips it                                                                                                                                             |
+Give every other file the flag as a build-time constant, through Vite's `define`, and export it from one module:
+
+```js
+// vite.config.js
+export default defineConfig({
+  plugins: [sveltekit()],
+  define: {
+    __CLOUDCANNON_BUILD__: JSON.stringify(process.env.PUBLIC_CLOUDCANNON_BUILD === "true"),
+  },
+});
+```
+
+```js
+// src/lib/cloudcannon-build.js
+export const cloudcannonBuild = __CLOUDCANNON_BUILD__;
+```
+
+In TypeScript, declare it in `src/app.d.ts`: `declare const __CLOUDCANNON_BUILD__: boolean;`.
+**Why:** the constant reaches server files, pages and registered components alike, and the live build compiles the editing branches out.
+
+**MUST NOT:** pass the flag through a `load`. It adds a server load to every live page and never reaches a registered component.
+
+| Change                                | Where                                                                                                                                                                                              |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prerender editors' pages              | The root `+layout.server.js`: `export const prerender = cloudcannonBuild \|\| <the site's value>`                                                                                                  |
+| Prerender a page with form `actions`  | Its `+page.server.js`: `export const actions = cloudcannonBuild ? undefined : { … }`; the form then follows [migrate-to-cloudcannon/audit.md § Forms](../../migrate-to-cloudcannon/audit.md#forms) |
+| Leave out a route editors don't open  | `export const prerender = false` in the top `+layout` of its subtree, even when the live site relies on the default; `strict: false` skips it                                                      |
+| A page or endpoint reads `url.origin` | `kit.prerender.origin` set to the live site's URL; prerendering uses `http://sveltekit-prerender` without it                                                                                       |
+| Build an endpoint (`+server.js`)      | `export const prerender = true` in the endpoint itself; endpoints don't inherit `prerender` from a layout                                                                                          |
 
 **MUST NOT:** read the variable through `$env/static/public`. The live build fails when the variable isn't set there (`"PUBLIC_CLOUDCANNON_BUILD" is not exported`).
 
@@ -99,7 +122,7 @@ Since `strict: false` hides every unbuilt page, check the CloudCannon build agai
 
 ### Environment variables
 
-**MUST:** give the CloudCannon build a placeholder value for every `$env/static/private` name the build imports, in `hooks.server.js` or any server file. A missing name fails the build (`"<NAME>" is not exported by "virtual:env/static/private"`), even when every page prerenders.
+**MUST:** give the CloudCannon build a placeholder value for every `$env/static/private` and `$env/static/public` name the build imports, in `hooks.server.js` or any file. A missing name fails the build (`"<NAME>" is not exported by "virtual:env/static/private"`), even when every page prerenders. The audit's baseline build needs the same placeholders; a CI workflow often lists them.
 
 Hooks run for every prerendered page, so a hook that calls a service must skip the call in the CloudCannon build. The real secret stays on the live host → [../server-features.md § Keep server secrets on the live host](../server-features.md#keep-server-secrets-on-the-live-host).
 
@@ -193,7 +216,7 @@ _inputs:
 - [ ] The CloudCannon build uses `adapter-static`, and `build.output_path` is its output folder
 - [ ] Every page a collection file builds is in the output folder — see [§ Every page must be prerendered](#every-page-must-be-prerendered)
 - [ ] Every dynamic route whose pages come from content files exports `entries`
-- [ ] Every `$env/static/private` name the build imports has a value in the CloudCannon build
+- [ ] Every `$env/static/*` name the build imports has a value in the CloudCannon build
 - [ ] No collection over `.svelte` files
 - [ ] Every collection that builds pages has a `url` that resolves every file to its page in the output folder — see [collection-urls.md](collection-urls.md)
 - [ ] Every stored image path or URL shows an image in the CloudCannon build, with the live site's paths unchanged — see [§ Images](#images)

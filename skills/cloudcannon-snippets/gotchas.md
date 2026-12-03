@@ -69,10 +69,43 @@ A save rewrites every code block in the body, whether or not the editor touched 
 | Content has                                                               | A save                                                                                                                   | Fix                                                                                                                                               |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A four-backtick fence around an example that holds a three-backtick fence | Writes the outer fence with three backticks, so the inner fence closes it and the example leaks into the page as content | Set `markdown.options.code_block_fences: "~~~"` and write the outer fences as `~~~`. Each save then rewrites that file's backtick fences to `~~~` |
-| Options after the language (`title="app.js"`, `{1,4}`, `showLineNumbers`) | Keeps the language and drops the options                                                                                 | A raw snippet that matches the whole fence, options and code, with `strict_whitespace: true` on the code                                          |
+| Options after the language (`title="app.js"`, `{1,4}`, `showLineNumbers`) | Keeps the language and drops the options                                                                                 | A raw snippet that matches the whole fence, options and code, with `strict_whitespace: true` on the snippet (example below)                       |
 | Indented code blocks                                                      | Joins the lines into one paragraph                                                                                       | Set `markdown.options.treat_indentation_as_code: true`. A save then writes each block as a fenced block, which renders the same                   |
 
 Set `code_block_fences` only on a site with nested fences: elsewhere it rewrites fences for nothing.
+
+A snippet for fences with options. The space after `[[language]]` means a plain fence (` ```svelte `) doesn't match and stays an ordinary code block:
+
+````yaml
+_snippets:
+  code_block_with_options:
+    snippet: |-
+      ```[[language]] [[code_options]]
+      [[code]]
+      ```
+    inline: false
+    strict_whitespace: true
+    params:
+      language:
+        parser: content
+        options:
+          editor_key: language
+          raw: true
+          forbidden_tokens: [" ", "\n"]
+      code_options:
+        parser: content
+        options:
+          editor_key: code_options
+          raw: true
+          forbidden_tokens: ["\n"]
+      code:
+        parser: content
+        options:
+          editor_key: code
+          raw: true
+````
+
+The code is `raw`, so a snippet's syntax inside it stays text.
 
 ---
 

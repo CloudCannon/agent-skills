@@ -48,6 +48,8 @@ always the working directory — there is no `--source` flag. Run it from the re
 
 ### A site in a monorepo
 
+With the config at the repository root (one site in the repository), run `cloudcannon dev sites/marketing/dist` from the root; nothing below applies.
+
 The editor reads `cloudcannon.config.*` only from the root of the directory `dev` starts in, and `dev` has no configuration path option. A site whose config sits in its own folder ([monorepos.md](../cloudcannon-configuration/monorepos.md)) writes its paths from the repository root, so neither directory works on its own: from the root there is no config, and from the site folder no path resolves.
 
 1. **Copy** the site's config to the repository root: `cp sites/marketing/cloudcannon.config.yml cloudcannon.config.yml`.

@@ -46,6 +46,8 @@ curl -sL "https://github.com/cloudcannon/configuration-types/releases/latest/dow
   -o .cloudcannon/migration/cloudcannon-initial-site-settings.schema.json
 ```
 
+For a site in a subfolder, run these from the site's folder.
+
 Do not proceed until both files exist. Training data hallucinates keys — the schemas are the only authoritative source.
 
 Query recipes, the `.gitignore` rule, and the `yaml-language-server` rule are in [json-schemas.md](json-schemas.md).

@@ -79,7 +79,7 @@ Map every route folder under `src/routes`:
 - **Rest routes** (`[...path]`) — the folders they read, and how a missing file is handled (`error(404)`)
 - **Groups** (`(marketing)`, `(app)`) — which group holds editors' pages and which holds server-only pages
 - **Listing and pagination pages** — built from a folder, not backed by their own content file
-- **Endpoints** (`+server.*`) — feeds and sitemaps prerender as files; endpoints the browser calls go in § 1
+- **Endpoints** (`+server.*`) — feeds and sitemaps prerender as files; endpoints the browser calls go in § 1. A sitemap plugin that enumerates routes (`super-sitemap`) needs the param values of every new dynamic route, from the same loader as its `entries`
 
 ## 4. Layouts and components
 
@@ -118,15 +118,15 @@ In SvelteKit the usual outcome is:
 
 ## 5. Build pipeline
 
-- The `build` script in `package.json`, and anything run before or after it (`prebuild`, `postbuild`, codegen).
+- The `build` script in `package.json`, and anything run before or after it (`prebuild`, `postbuild`, codegen), or after install (`postinstall`, such as `patch-package`).
 - Scripts coupled to one adapter's output folder (`.svelte-kit/cloudflare`, `.vercel/output`).
 - Environment variables the build reads (`.env*`, `$env/*`, `process.env` in `svelte.config.js` or `vite.config.*`) — CMS tokens point at fetches Phase 3 removes.
 - Existing hosting config (`vercel.json`, `netlify.toml`, `wrangler.toml`, `.github/workflows`) — see [../audit.md § Site-wide facts](../audit.md#site-wide-facts).
 
 ## 6. Flags and special patterns
 
-- **Positional CSS selectors** on containers that will become array regions (`:nth-child`, `:first-child`, `:last-child`).
-  **Why:** a `<template>` blueprint is a real child element and shifts positional selectors — see [visual-editing-reference.md § When HTML `<template>` blueprints are needed](../../cloudcannon-visual-editing/visual-editing-reference.md#when-html-template-blueprints-are-needed).
+- **Positional CSS selectors** on containers that will become array regions (`:nth-child`, `:first-child`, `:last-child`, Tailwind's `space-y-*`), and sibling rules between sections (`.a + .b`, `.a ~ .b`).
+  **Why:** a `<template>` blueprint is a real child element and shifts positional selectors, and array-item wrappers stop sections being siblings — see [visual-editing-reference.md § When HTML `<template>` blueprints are needed](../../cloudcannon-visual-editing/visual-editing-reference.md#when-html-template-blueprints-are-needed) and [§ Wrapper elements change the formatting context](../../cloudcannon-visual-editing/visual-editing-reference.md#wrapper-elements-change-the-formatting-context).
 - **Global DOM scripts** — `document.querySelectorAll` in `onMount` or a layout, and scripts in `app.html`, that bind to component classes once.
   **Why:** markup the editor re-renders loses the behaviour — see [visual-editing-reference.md § Other scripts](../../cloudcannon-visual-editing/visual-editing-reference.md#other-scripts).
 - **Numbers displayed as text** — counters, prices and stats stored as numbers.

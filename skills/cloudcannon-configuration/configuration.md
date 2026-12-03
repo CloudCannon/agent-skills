@@ -14,7 +14,7 @@ npx @cloudcannon/cli configure generate --auto --initial-site-settings --ssg <ss
 
 The individual `detect-*` subcommands, for cross-checking the audit, are in [cloudcannon-cli-guide.md](cloudcannon-cli-guide.md). A site that already has CloudCannon config keeps it — see [SKILL.md § Do this before writing any configuration](SKILL.md#do-this-before-writing-any-configuration).
 
-When the CLI is unavailable (sandbox network limits, a version mismatch), write the config by hand from the audit. The review and customization below still apply.
+When the CLI is unavailable (sandbox network limits, a version mismatch), or the content files don't exist yet because a later phase creates them, write the config by hand from the audit. The review and customization below still apply.
 
 ## Review the generated config
 
@@ -94,6 +94,8 @@ A name clash needs no config. When an upload's name already exists, CloudCannon 
 Remove each collection that holds only one file. Move a lone page into the `pages` collection, with its own schema when its fields differ (see [schemas.md](schemas.md)), and move section data shared across pages (a CTA, testimonials) into a data file. The SSG's `configuration.md` has the steps.
 
 **Why:** a collection of one adds a sidebar entry with nothing to browse.
+
+Two collections stay with one file: the `data` collection for site settings, and one collection per locale when locales need URL prefixes one `url` can't give (`en/` at `/`, `de/` at `/de/`).
 
 When the files for one collection live in different folders, ask the user. Suggest moving them into one folder when the built site stays the same, and update the routes that read them. Don't point one collection at a shared parent folder instead: editors then browse that folder's subfolders, not a list of pages.
 
@@ -253,7 +255,7 @@ Work through these, then the SSG's checklist, before moving to the next phase. O
 
 ### Files
 
-- [ ] `cloudcannon.config.yml` exists and is valid YAML
+- [ ] The CloudCannon config file exists and is valid
 - [ ] Build settings are nested under `"build"` in `.cloudcannon/initial-site-settings.json`
 - [ ] The build command alone produces the complete output — see [build-commands.md § Checks](build-commands.md#checks)
 - [ ] `.cloudcannon/README.md` exists with editor-facing documentation
@@ -295,7 +297,7 @@ Work through these, then the SSG's checklist, before moving to the next phase. O
 - [ ] `<br />` tags in plain-text front matter that simulate lists are converted to HTML lists in `type: html` fields, or split into arrays. `<br />` in rich text fields is fine
 - [ ] `markdown.options.table` is `true` if any content file has Markdown-syntax tables
 - [ ] Every toolbar button whose `markdown.options` key is off saves HTML the site's renderer keeps
-- [ ] Every boolean, switch or enum field in `_inputs` has a conditional render in the template. A switch that toggles nothing is a broken field
+- [ ] Every boolean, switch or enum field in `_inputs` changes the render, or its `comment` says what it's for (metadata such as a structured-data type). A switch that toggles nothing on the page and says nothing is a broken field
 - [ ] For every `data-editable="text"` region with a template fallback (`|| "default"`), the schema or structure-value default sets the same text as a real value, and existing content files are backfilled. Editors can't see a template fallback
 - [ ] `grep -n "type: markdown" cloudcannon.config.yml`: every hit has its own `options:` block
 - [ ] `grep -nE '(: |- )[&*][A-Za-z_]|<<:' cloudcannon.config.yml` finds no YAML anchors, aliases or merge keys — see [configuration-gotchas.md § No YAML anchors or aliases](configuration-gotchas.md#no-yaml-anchors-or-aliases)

@@ -43,6 +43,7 @@ Keep the site's own mdsvex options and plugins, and add `importContentComponents
 
 - [ ] Add each component used in content to `contentComponents`
 - [ ] Delete the `<script>` block from every content file. A file that keeps one fails the build: a component can have only one top-level `<script>`
+- [ ] Compare a page whose body now starts with a component against the parity baseline. Remark and rehype plugins can depend on the script's place in the tree, and skip that component silently
 - [ ] Run the build; a tag missing from the map fails that page's prerender with `<Name> is not defined`
 
 **MUST NOT:** let body text hold `{` or `}` outside code. mdsvex compiles the body as Svelte, so `{name}` in a paragraph is an expression, and the page fails to prerender with `name is not defined`. An HTML entity (`&#123;`) fails the same way. Braces inside inline code and code fences are safe. Tell editors in the Editor README → [cloudcannon-configuration/configuration.md § Editor README](../../cloudcannon-configuration/configuration.md#editor-readme).
@@ -53,12 +54,13 @@ Every component tag in content needs a `_snippets` entry or a source-and-data-on
 
 Svelte component tags in mdsvex bodies use the same syntax as MDX components, so the built-in MDX templates fit — see [../template-based.md § MDX templates](../template-based.md#mdx-templates).
 
-| Content shape                             | Configure with                                                                                                            |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Self-closing, string props                | `mdx_component`                                                                                                           |
-| Wraps content                             | `mdx_paired_component`                                                                                                    |
-| `{expression}` props, non-standard syntax | Move the expression into the component, or a raw snippet — see [../raw.md](../raw.md)                                     |
-| Nested tree (`<Tabs><Tab>…</Tab></Tabs>`) | One raw snippet with the `repeating` parser — see [../raw.md](../raw.md#repeating--repeat-a-child-pattern-as-array-items) |
+| Content shape                                                          | Configure with                                                                                                            |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Self-closing, string props                                             | `mdx_component`                                                                                                           |
+| Wraps content                                                          | `mdx_paired_component`                                                                                                    |
+| `{expression}` props, non-standard syntax                              | Move the expression into the component, or a raw snippet — see [../raw.md](../raw.md)                                     |
+| Svelte blocks (`{#if}`, `{#snippet}`) or `$props()` values in the body | Move the logic into the component, which can read `page.data`; match a fixed block literally in a raw snippet             |
+| Nested tree (`<Tabs><Tab>…</Tab></Tabs>`)                              | One raw snippet with the `repeating` parser — see [../raw.md](../raw.md#repeating--repeat-a-child-pattern-as-array-items) |
 
 List the component names content uses with [../snippets.md § Component inventory grep](../snippets.md#component-inventory-grep), with `-g '*.md'` and every other extension the site's mdsvex config lists (`*.svx`).
 

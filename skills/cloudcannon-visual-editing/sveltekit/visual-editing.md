@@ -14,7 +14,7 @@ The commands are illustrative: use the site's package manager. Code uses Svelte 
    npm install @cloudcannon/editable-regions
    ```
 
-2. **Wrap** the page in one `EditableRegions` root in the root `src/routes/+layout.svelte`, around the header, the page and the footer. If the layout already has a single element around the page, turn that element into the root. Every page and `+error.svelte` render inside the root layout, so one root covers the site. The rules behind the root are in [../visual-editing-reference.md § Whole-page framework sites](../visual-editing-reference.md#whole-page-framework-sites--the-editableregions-root).
+2. **Wrap** the page in one `EditableRegions` root in the layout that renders the header, the page and the footer: the root `src/routes/+layout.svelte`, or a group layout (`(app)/+layout.svelte`) when the root renders only its children. If the layout already has a single element around the page, turn that element into the root. When the root adds an element that breaks the layout (a flex-column `<body>` that pins the footer), give it `style="display: contents"`; the root isn't an array item, so the editor still works. The rules behind the root are in [../visual-editing-reference.md § Whole-page framework sites](../visual-editing-reference.md#whole-page-framework-sites--the-editableregions-root).
 
 3. **Import** the registration file from the same layout, in `onMount` and only inside the Visual Editor:
 
@@ -78,12 +78,13 @@ The census format — columns, treatments, binding plans and the `sidebar-only` 
 
 Run through these after setup, before starting on editable regions:
 
-- [ ] `@cloudcannon/editable-regions` is in `package.json` dependencies
-- [ ] The root `+layout.svelte` renders exactly one `<EditableRegions>`, and it wraps the header, the page and the footer
-- [ ] The root `+layout.svelte` imports `registerComponents` in `onMount`, inside the `window.inEditorMode` check
+- [ ] `@cloudcannon/editable-regions` is in `package.json` `dependencies` or `devDependencies`; the build bundles it either way
+- [ ] One layout renders exactly one `<EditableRegions>`, and it wraps the header, the page and the footer on every page editors open
+- [ ] That layout imports `registerComponents` in `onMount`, inside the `window.inEditorMode` check
 - [ ] No `@cloudcannon/svelte-connector` in `package.json`, and no `onCloudCannonChanges` in the code
 - [ ] No layout or component imports `registerSvelteComponent` or the component map at the top level
 - [ ] The build passes cleanly after setup, with no prerender errors
+- [ ] The site's `check` script (`svelte-check`) passes, when it has one
 
 ## Completeness checklist
 
@@ -126,7 +127,7 @@ Run [../visual-editing.md § Pre-handoff sweep](../visual-editing.md#pre-handoff
 **Why:** editable regions take over live updates, region by region. The connector would keep re-rendering the whole page from new data on every edit on top of them.
 
 - [ ] Remove `@cloudcannon/svelte-connector` from `package.json`
-- [ ] Remove the `onCloudCannonChanges` and `stopCloudCannonChanges` calls and the local copy of the page data they fed; the page renders straight from `data`
+- [ ] Remove the `onCloudCannonChanges` and `stopCloudCannonChanges` calls and the local copy of the page data they fed; the page renders straight from `data`, and values derived from it become reactive (`$:` on Svelte 3 and 4, `$derived` on Svelte 5)
 - [ ] Add a census row for every element that has `data-cms-bind`, and convert it as [cloudcannon-bookshop/migrating-to-editable-regions.md § Regions on a former Bookshop site](../../cloudcannon-bookshop/migrating-to-editable-regions.md#regions-on-a-former-bookshop-site) decides
 - [ ] Run `grep -rn "svelte-connector\|onCloudCannonChanges" --exclude-dir=node_modules .` and expect no matches
 - [ ] On a site already on CloudCannon, update its build command when the migration changes it — see [cloudcannon-configuration/configuration.md § Build settings](../../cloudcannon-configuration/configuration.md#build-settings)
