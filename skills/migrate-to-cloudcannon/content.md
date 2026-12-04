@@ -15,15 +15,37 @@ Skip content changes when the audit shows content is already well-structured: co
 Before the first edit in this phase, save a build of the working tree to compare each change against. If the SSG's audit saved a parity baseline, use that one.
 
 1. **Build** the working tree with the site's full build.
-2. **Copy** the output's HTML files to a gitignored folder, such as `.parity-baseline/` added to `.gitignore`.
+2. **Copy** the output's HTML files to `.cloudcannon/migration/parity-baseline/` — see [orchestration.md § Working files](orchestration.md#working-files).
 3. **Compare** each changed page against its baseline copy on these fields, not with a raw HTML diff:
    - visible text
    - link `href`s
    - image file names, with build hashes stripped
    - image `alt` text
    - `<title>` and meta description
+4. **Compare** the text of the other files the build writes for readers — feeds, sitemaps, `llms.txt` — the same way.
 
 **Why:** hashed asset names and markup changes fill a raw diff, and hide the content that went missing.
+
+Expected differences, which aren't content loss:
+
+- **Whitespace** between items a loop now renders, or between flex and grid children. Compare text with whitespace collapsed.
+- **Region elements** (`<editable-text>` and the rest) wrapping inline text. Unwrap them before extracting text.
+- **Text built from raw source** (search indexes, `llms` files) where component syntax left the body.
+- **Dates** parsed in local time, which shift with the build machine's time zone.
+
+When a change should leave the output identical (removing an old CMS integration), a full-markup diff with build hashes stripped is stricter and simpler.
+
+## Round-trip check
+
+Once Phase 2's snippets and this phase's content changes are in, prove that a save in the Content Editor leaves each body as it was. Run it with a browser tool on `cloudcannon dev`; without one, list the files for the orchestrator to hand to the user.
+
+1. **Pick** one file per content shape — each mix of snippets, code fences, MDX and plain markdown — plus every file [audit.md § Markdown-extension syntax](audit.md#markdown-extension-syntax) found.
+2. **Open** each in the Content Editor, type a character in the body, delete it, and save.
+3. **Diff** the file against git. Front matter restyling is expected. A body change beyond whitespace and list-marker style is save damage: handle it per [audit.md § Markdown-extension syntax](audit.md#markdown-extension-syntax), then save again.
+4. **Run** the repo's formatter and linter checks over the saved files. CloudCannon writes JSON with each array item on its own line, which a strict formatter rejects; ask the user whether to exclude content and data files from formatting.
+5. **Restore** the saved files with git once they pass.
+
+**Why:** clicking into a body is enough for a save to rewrite all of it, so an editor's first one-word change can damage content the build never touched.
 
 ## Review checklist
 
@@ -35,7 +57,7 @@ Work through these checks for every migration. Document findings even when no ch
 - **Defaults written into files.** A default the SSG or template fills in at build time is invisible to editors: they see what the file holds, so a file without the key shows an empty input. Write commonly used defaults into the files.
 - **Every key in the schema.** Each key any file uses is in the collection's schema file, and each key whose schema default would change behaviour (`draft: true`) is explicit in existing files — see [configuration-gotchas.md § The first edit writes every schema key](../cloudcannon-configuration/configuration-gotchas.md#the-first-edit-writes-every-schema-key).
 - **`draft`.** If the site filters on `draft`, write `draft: false` on published content so the sidebar shows the switch consistently. Collections with a `draft` field default to the content editor (`editor: content` on add options, or `_enabled_editors` starting with `content`): draft pages aren't built, so the visual editor has no page to preview.
-- **Dates.** One format across a collection, ISO 8601 (`2022-04-04T05:00:00Z`) by default. The SSG may parse several, but editors see whatever the file holds.
+- **Dates.** One format across a collection, ISO 8601 (`2022-04-04T05:00:00Z`) by default. The SSG may parse several, but editors see whatever the file holds. A YAML parser turns an unquoted timestamp into a `Date` object, so grep the templates for string methods on date fields (`.split`, `.slice`) before normalising.
 - **Image paths.** One convention per input, matching how the template reads it. The SSG's `content.md` and configuration files give the paths.
 
 ### Field naming
@@ -160,6 +182,8 @@ Write the data files as JSON or YAML. CloudCannon also edits TOML, CSV and TSV, 
 3. Update the consuming components to read the data files, and strip the moved values from the code.
 4. Add `data_config` entries, and `file_config` entries with `_inputs` and `_structures`, in the CloudCannon config.
 
+When a module keeps importing the moved JSON, scripts and tests that Node runs directly need `with { type: "json" }` on the import; the SSG's bundler builds without it. Check build steps that scan source files by extension, such as icon collectors and font subsetting, still see the values that moved.
+
 After extraction, audit the consuming component for hardcoded values (icons, colours, link targets, label text, image paths) and move those into the data file too. If an editor can see it and it could reasonably vary, it belongs in the data file. Which treatment each shared section gets is in [cc-friendly-conventions.md § Shared-UI treatment table](cc-friendly-conventions.md#shared-ui-treatment-table).
 
 ### Data collections
@@ -191,4 +215,5 @@ Run this checklist on every content file before marking the content phase comple
 - [ ] Every array inside a structure-value file links to its `_structures` entry via an explicit `_inputs` block — see [structures.md § The four rules](../cloudcannon-configuration/structures.md#the-four-rules-read-first).
 - [ ] Every visible value in a data file's consuming component that an editor would reasonably change (icons, link targets, label text, image paths) lives in the data file.
 - [ ] Collection files and data files this phase created pass the checks Phase 2 ran against the planned files: computed URLs match the build ([collection-urls.md § Check every file against the build](../cloudcannon-configuration/collection-urls.md#check-every-file-against-the-build)), and every `_inputs` key names a field in the files ([configuration-gotchas.md § An `_inputs` key that names no field is ignored](../cloudcannon-configuration/configuration-gotchas.md#an-_inputs-key-that-names-no-field-is-ignored)).
+- [ ] The [round-trip check](#round-trip-check) passes on every file it picked, or the orchestrator has the list for the user.
 - [ ] `.cloudcannon/migration/content.md` records every structural change.

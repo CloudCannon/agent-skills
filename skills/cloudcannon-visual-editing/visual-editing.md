@@ -1,6 +1,6 @@
 # Visual Editing Workflow
 
-The SSG-agnostic half of the Phase 4 workflow: the section census, the completeness checklist and the pre-handoff sweep. Setup, infrastructure checks and each SSG's extra checklist items live in that SSG's `visual-editing.md` — [astro/visual-editing.md](astro/visual-editing.md), [hugo/visual-editing.md](hugo/visual-editing.md), [eleventy/visual-editing.md](eleventy/visual-editing.md), [nextjs/visual-editing.md](nextjs/visual-editing.md). A **registered component** is a component the SSG's integration can re-render ([editable-regions.md § EditableComponent](editable-regions.md#editablecomponent)).
+The SSG-agnostic half of the Phase 4 workflow: the section census, the completeness checklist and the pre-handoff sweep. Setup, infrastructure checks and each SSG's extra checklist items live in that SSG's `visual-editing.md`, which its `overview.md` reading order names. A **registered component** is a component the SSG's integration can re-render ([editable-regions.md § EditableComponent](editable-regions.md#editablecomponent)).
 
 ## Section census
 
@@ -46,6 +46,8 @@ Before adding regions to existing templates, produce a census of every visible s
 - The component genuinely can't be wrapped (shadow DOM, framework incompatibility after attempting conversion) AND the section is still wrapped in `<editable-component>` for re-rendering.
 - Wiring the field would mean overriding a large template the site doesn't own (a theme's) for little editing gain.
 - The image is a CSS `background-image`, with no `<img>` to put an image region on.
+- The value is a date formatted on the page. Dates are edited with the sidebar's date picker — see [visual-editing-reference.md § What to make editable vs. what to leave for the sidebar](visual-editing-reference.md#what-to-make-editable-vs-what-to-leave-for-the-sidebar).
+- The value is an attribute, not element text: a submit button's `value`, a `placeholder`, an `aria-label`. A text region edits only the content of its element. Give the field an input, and wrap the component in `<editable-component>` so it re-renders.
 
 Every `sidebar-only` section that renders a list still needs array editables for CRUD.
 
@@ -105,7 +107,7 @@ Work through every item after implementing editable regions, then the extra item
 - [ ] **Cross-collection select wiring**: Every `select` input that references another data file (`author`, `category`, `team_member`) renders through a **registered component** that does the slug lookup _internally_, wrapped in `<editable-component data-component="..." data-prop="<slug-field>">`.
       → [Cross-collection select inputs](visual-editing-reference.md#cross-collection-select-inputs)
 - [ ] **`_inputs` audit:** grep `data-prop=` in every template and confirm each field has an explicit `_inputs` entry whose type matches its region (see [configuration.md § Configure every field explicitly](../cloudcannon-configuration/configuration.md#configure-every-field-explicitly)). Which mismatches show an error card is in [editable-regions.md § Value types per region](editable-regions.md#value-types-per-region). When the same key has different types in different places, scope the entry to the collection or file (`collections_config.<c>._inputs`, `file_config`) instead of the global `_inputs`.
-- [ ] **Schema-file seed audit:** every field the template wires must appear in `.cloudcannon/schemas/<collection>.md` default frontmatter with a sensible placeholder. Otherwise "Add new" creates pages missing half their editable regions.
+- [ ] **Schema-file seed audit:** every field the template wires must appear in `.cloudcannon/schemas/<collection>.md` default frontmatter with a sensible placeholder. Otherwise "Add new" creates pages missing half their editable regions. Fields the content loader requires get `required: true` → [validation.md](../cloudcannon-configuration/validation.md).
 - [ ] **Markdown body content**: Pages rendering the markdown body have `data-editable="text" data-prop="@content"` on the wrapper element
       → [Text editing](visual-editing-reference.md#text-editing)
 - [ ] **Source editables**: Hardcoded text in page templates has `data-editable="source"` with `data-path` and `data-key`.
@@ -142,10 +144,13 @@ Work through every item after implementing editable regions, then the extra item
 
 ## Pre-handoff sweep
 
-Before declaring the migration complete, run these three verifications. This is the net that catches shared sections that slipped through the section census and completeness checklist.
+Before declaring the migration complete, run these verifications. They are the net that catches shared sections that slipped through the section census and completeness checklist.
 
 - [ ] **Census walk-through.** Re-open `.cloudcannon/migration/visual-editing.md` and walk every census row. Each row's treatment is implemented in the repo — not just proposed. Rows with `sidebar-only` justification are written out with a technical reason.
 - [ ] **Shared-UI table walk-through.** Open [../migrate-to-cloudcannon/cc-friendly-conventions.md § Shared-UI treatment table](../migrate-to-cloudcannon/cc-friendly-conventions.md#shared-ui-treatment-table) and verify every row against the repo: the named data file exists, is wired in `data_config` with a `file_config` entry, the component reads from the data file, and editables are in place. If a row doesn't apply (the site has no footer, no CTA, etc.), note it explicitly in `.cloudcannon/migration/visual-editing.md`.
+- [ ] **Data paths resolve.** Each `data-prop` in the built pages names a key the page's file or data file has, and no region sits inside an `@content` region.
 - [ ] **Build grep.** Grep the build output for `data-editable|data-prop` and confirm matches for every shared section name you expect: footer, cta, share, author, any other shared partials. If a name is missing, the section wasn't wired up.
+
+- [ ] **Load each page type in the editor.** With a browser tool, open one page per layout in the Visual Editor and count error cards in its regions; in a body with snippets, open one snippet's menu. Use `cloudcannon dev`. On a client-routed site, or without a browser tool, list the pages in the handoff for the user to check in the hosted editor.
 
 Use grep counts, not line counts (`grep -oE`, not `grep -c`), when verifying — compressed HTML puts everything on one line, so `grep -c` always returns 1.

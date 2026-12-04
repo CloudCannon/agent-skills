@@ -11,12 +11,12 @@ Without structures, CloudCannon can't populate new array items or empty objects,
 
 These are non-optional. Each gets expanded later in this doc, but the table is the quick reference.
 
-| #   | Rule                                                                                                                                                                                                               | Failure mode if skipped                                                                 |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| 1   | Every field in a structure `value` is present in the content frontmatter, even if empty.                                                                                                                           | `undefined` errors in the visual editor. Most common migration bug.                     |
-| 2   | Every array and object input has an `_inputs` entry with `type: array`/`type: object` and an explicit `options.structures: _structures.<name>` (full path). Exception: arrays of primitives — see below the table. | Editors cannot add items — the Add button won't appear or offers the wrong structure.   |
-| 3   | Every structure value includes a `preview` block with a meaningful `text` key lookup.                                                                                                                              | Sidebar cards show only the generic label ("Item", "Action") instead of a useful value. |
-| 4   | Every nested object field editors see has `type: object` + `options.preview.icon`.                                                                                                                                 | Generic icon in the data editor; visual clutter.                                        |
+| #   | Rule                                                                                                                                                                                                                                                                                                                | Failure mode if skipped                                                                 |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| 1   | Every field in a structure `value` is present in the content frontmatter, even if empty.                                                                                                                                                                                                                            | `undefined` errors in the visual editor. Most common migration bug.                     |
+| 2   | Every array input, and every object input that can be empty or take one of several shapes, has an `_inputs` entry with `type: array`/`type: object` and an explicit `options.structures: _structures.<name>` (full path); fixed-shape objects follow rule 4, and arrays of primitives are exempt (below the table). | Editors cannot add items — the Add button won't appear or offers the wrong structure.   |
+| 3   | Every structure value includes a `preview` block with a meaningful `text` key lookup.                                                                                                                                                                                                                               | Sidebar cards show only the generic label ("Item", "Action") instead of a useful value. |
+| 4   | Every nested object field editors see has `type: object` + `options.preview.icon`.                                                                                                                                                                                                                                  | Generic icon in the data editor; visual clutter.                                        |
 
 **Arrays of primitives are exempt from rule 2.** A `string[]` (or `number[]`) field needs no structure. Configure the array and its items separately — `type: array` on the field, plus a `<field>[*]` entry giving the item type:
 
@@ -217,7 +217,7 @@ _structures:
 
 ## Nested item structures
 
-Give every array or object inside a structure value its own named entry under `_structures`, even when only one block uses it, and link it by full path (`options.structures: _structures.counter_numbers`). Don't define the item structure inline on the input (`options.structures: { values: [...] }`).
+Give every array inside a structure value, and every object rule 2 covers, its own named entry under `_structures`, even when only one block uses it, and link it by full path (`options.structures: _structures.counter_numbers`). Don't define the item structure inline on the input (`options.structures: { values: [...] }`).
 
 **Why:** a named structure has one place for its preview and inputs, and a second block can reuse it without a copy.
 

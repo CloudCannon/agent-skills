@@ -10,7 +10,7 @@ Run the setup script to handle steps 1-3 automatically:
 bash <skills-dir>/cloudcannon-visual-editing/scripts/setup-editable-regions-astro.sh .
 ```
 
-Run it from the site root; `<skills-dir>` is wherever the skills are installed (for example `.agents/skills`).
+Run it from the site root; `<skills-dir>` is wherever the skills are installed (for example `.agents/skills`). When the site adds its integrations somewhere other than `astro.config.*`, such as an integration of its own, don't run the script: install the package with the site's pinned package manager, and add `editableRegions()` where the site adds its other integrations.
 
 This installs the package (falling back to `--legacy-peer-deps` if needed), adds the Astro integration to `astro.config.mjs`, and creates `src/cloudcannon/registerComponents.ts`. Verify the results — especially that `editableRegions()` was placed inside the integrations array, not after it. Then add a conditional import in the base layout so `registerComponents` only loads inside CloudCannon's Visual Editor:
 
@@ -58,7 +58,7 @@ Run through these after setup, before starting on editable regions:
 - [ ] The `editableRegions()` integration is in the `integrations` array in `astro.config.mjs` (inside the array, not after it)
 - [ ] `src/cloudcannon/registerComponents.ts` exists with commented-out examples
 - [ ] Base layout conditionally imports `registerComponents` inside `if (window.inEditorMode)`
-- [ ] `registerComponents.ts` imports `@cloudcannon/editable-regions/astro-<framework>-renderer` for each framework the site uses → [Non-Astro framework components](visual-editing-reference.md#non-astro-framework-components)
+- [ ] `registerComponents.ts` imports `@cloudcannon/editable-regions/astro-<framework>-renderer` for each framework used inside a registered component → [Non-Astro framework components](visual-editing-reference.md#non-astro-framework-components)
 - [ ] If `astro-icon` is installed, the `src/icons/` directory exists (it fails the build without it, even if empty)
 - [ ] Every registered component, and everything it renders, has been grepped for `Astro.` reads other than `props`, `slots` and `request` — nothing else exists in a re-render, and the failure is invisible at build time → [Runtime shims](visual-editing-reference.md#how-the-astro-integration-works)
 - [ ] Every registered component, and everything it renders, has been grepped for `.svg` imports — SVG component imports throw `NoMatchingRenderer` in a re-render; use `?raw` + `set:html` → [SVG component imports](visual-editing-reference.md#module-compatibility-in-the-editable-regions-client-bundle)

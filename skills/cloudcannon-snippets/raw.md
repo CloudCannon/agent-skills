@@ -10,6 +10,9 @@ Read [snippets.md](snippets.md) first for overview, imports, and shared snippet 
 
 Define a `snippet` string with `[[placeholder]]` markers, then configure a `params` entry for each placeholder with a parser type and options.
 
+**MUST:** match the line breaks in the snippet's literal text exactly in every source file, blank lines included; normalise existing bodies before the first edit. Unless `strict_whitespace` is set, spaces and tabs don't need to match, and a save rewrites them to the template's spacing. An extra blank line is accepted only next to a `content` placeholder, which absorbs it.
+**Why:** with a missing or extra line break, the snippet doesn't match, so the editor shows its tags as paragraphs. A save then escapes the opening tag and deletes the closing one.
+
 ```yaml
 _snippets:
   youtube:
@@ -75,6 +78,9 @@ params:
           - '"'
 ```
 
+**MUST:** with `allow_implied_values: true`, add `forbidden_tokens: [">"]` to the `format` when the attributes sit inside an HTML or JSX tag.
+**Why:** a key is read up to whitespace or the delimiter, so `/>`, `hideCode>` and the headings and prose after the tag all parse as ignored implied keys until the snippet's next literal matches. The snippet swallows that content, and the next save deletes it. A quoted value containing `>` still parses.
+
 ### `content` — rich multiline content
 
 Parses content between paired tags. Supports nested snippets.
@@ -95,6 +101,24 @@ params:
     options:
       editor_key: body_text
       allow_nested: true
+```
+
+For plain text between tags, such as a button label, set `raw: true` and `trim_text: true`. The editor shows the text without surrounding spaces, and a save writes it back that way:
+
+```yaml
+_snippets:
+  button_link:
+    snippet: |-
+      <a [[link_attrs]]>
+      <button class="btn">[[label]]</button>
+      </a>
+    params:
+      label:
+        parser: content
+        options:
+          editor_key: label
+          raw: true
+          trim_text: true
 ```
 
 ### `argument` — single positional argument
@@ -252,12 +276,12 @@ Controls how values are parsed and serialized. Applied via the `format` key in p
 
 ### Value type parsing
 
-| Field                  | Type    | Default | Description                                                                                                          |
-| ---------------------- | ------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
-| `allow_booleans`       | boolean | `false` | Parse unquoted `true`/`false` as booleans                                                                            |
-| `allow_numbers`        | boolean | `false` | Parse unquoted numeric values as numbers                                                                             |
-| `allow_null`           | boolean | `false` | Parse `null` as a null value                                                                                         |
-| `allow_implied_values` | boolean | `false` | Allow keys without values to imply `true`. For attributes like `<Component disabled />` where `disabled` has no `=`. |
+| Field                  | Type    | Default | Description                                                                                                                                                                      |
+| ---------------------- | ------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `allow_booleans`       | boolean | `false` | Parse unquoted `true`/`false` as booleans                                                                                                                                        |
+| `allow_numbers`        | boolean | `false` | Parse unquoted numeric values as numbers                                                                                                                                         |
+| `allow_null`           | boolean | `false` | Parse `null` as a null value                                                                                                                                                     |
+| `allow_implied_values` | boolean | `false` | Allow keys without values to imply `true`. For attributes like `<Component disabled />` where `disabled` has no `=`. Inside a tag → [§ key_values](#key_values--keyvalue-pairs). |
 
 ### Expression boundaries (MDX `{expression}` syntax)
 
