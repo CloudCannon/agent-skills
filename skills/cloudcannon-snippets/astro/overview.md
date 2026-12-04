@@ -170,9 +170,45 @@ accordion:
 
 The directive appears literally in the `snippet` string outside any `[[placeholder]]`, so it's preserved as-is during parsing and re-serialization.
 
-### Several `client:load` components
+### Custom template for multiple `client:load` components
 
-Write each component's raw snippet in full, as above. Don't share one pattern through a `_snippets_templates` entry whose `literal` or `models` come from `definitions` with `{ ref: … }`: `cloudcannon validate` rejects it, and accepts `ref` only for a parser's `format`.
+If several components all need `client:load`, define a custom template to avoid repetition:
+
+```yaml
+_snippets_templates:
+  astro_client_component:
+    snippet: "<[[component_name]] client:load [[named_args]] />"
+    params:
+      component_name:
+        parser: literal
+        options:
+          literal:
+            ref: component_name
+      named_args:
+        parser: key_values
+        options:
+          models:
+            ref: named_args
+          format:
+            root_value_delimiter: "="
+            string_boundary:
+              - '"'
+```
+
+Then individual snippets inherit from it:
+
+```yaml
+_snippets:
+  youtube:
+    template: astro_client_component
+    definitions:
+      component_name: Youtube
+      named_args:
+        - editor_key: id
+          type: string
+        - editor_key: title
+          type: string
+```
 
 ## Nested components (repeating parser)
 
