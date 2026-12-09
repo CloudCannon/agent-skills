@@ -89,7 +89,7 @@ const TAG_BLUEPRINT = `<li data-editable="array-item"><editable-text data-prop="
 
 ## Detecting the editor in Nuxt
 
-Nuxt has no `ENV_CLIENT`. Registered components render in the site's own client bundle, so there is no separate editor build to branch on. Use `window.inEditorMode` in client code (`onMounted`, a `.client` plugin) and `.cms-editor-active` in CSS — see [../editable-regions-internals.md § Detecting the Visual Editor](../editable-regions-internals.md#detecting-the-visual-editor). Never read `window` during render: the build renders every page on the server, where it doesn't exist.
+Nuxt has no `ENV_CLIENT`. Registered components are the site's own components in its own client bundle, and the editor loads the same deployed build visitors get, so every build-time value is the same in both; only a runtime check can tell them apart. Use `window.inEditorMode` in client code (`onMounted`, a `.client` plugin) and `.cms-editor-active` in CSS — see [../editable-regions-internals.md § Detecting the Visual Editor](../editable-regions-internals.md#detecting-the-visual-editor). Never read `window` during render: the build renders every page on the server, where it doesn't exist.
 
 ## Nuxt Content bodies
 

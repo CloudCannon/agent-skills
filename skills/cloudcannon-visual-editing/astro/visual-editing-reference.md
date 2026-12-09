@@ -6,7 +6,7 @@ Read this doc on demand when a checklist item in [visual-editing.md](visual-edit
 
 ## Astro scope
 
-`.astro`, React, Vue and Svelte components can be re-rendered in the visual editor; React, Vue and Svelte each need their renderer imported. Solid has no renderer and must be converted or given an editing fallback — see [Non-Astro framework components](#non-astro-framework-components).
+`.astro`, React, Preact, Vue and Svelte components can be re-rendered in the visual editor; each non-Astro framework needs its renderer imported. Frameworks with no built-in renderer, such as Solid, need a conversion, an editing fallback, or as a last resort a custom renderer — see [Non-Astro framework components](#non-astro-framework-components).
 
 ## Computed-content triggers in Astro
 
@@ -122,15 +122,15 @@ See [base § Image editing](../visual-editing-reference.md#image-editing) for ho
 ```astro
 <Picture
   src={image}
-  alt={title}
+  alt={image_alt}
   widths={[600, 1200]}
   data-editable="image"
   data-prop-src="image"
-  data-prop-alt="title"
+  data-prop-alt="image_alt"
 />
 ```
 
-**MUST NOT:** put the region attributes in `pictureAttributes`. The editor's `<Picture>` drops `pictureAttributes` entirely (it renders `<picture><img …></picture>` from the other props), so the region disappears on the first re-render. Classes in `pictureAttributes` are dropped there too; if the layout depends on them, style the `<img>` instead.
+Bind the alt to its own field. The image picker writes the alt back to whatever `data-prop-alt` names, so binding it to `title` would overwrite the title.
 
 The **wrapper + child** pattern also works, but `<editable-image>` adds a box around the image, which can break flex and grid layouts that size the `<picture>` or `<img>` directly. Use it only when the image component doesn't forward attributes to its `<img>`:
 
@@ -304,36 +304,36 @@ features: z.object({
 
 Then `<FeatureBlocks {...data.features} />` inside `<editable-component data-component="feature_blocks" data-prop="features">`.
 
-## Cross-collection items — `entry.id` and the collection loader
+## Cross-collection items — the entry's file path
 
-[Base § Cross-collection items](../visual-editing-reference.md#cross-collection-items-on-a-page) covers `@file` usage. In Astro, how `entry.id` maps to a path depends on the loader:
+[Base § Cross-collection items](../visual-editing-reference.md#cross-collection-items-on-a-page) covers `@file` usage. In Astro, where the file path comes from depends on the loader:
 
-- **Legacy collections** (`type: "content"` in `src/content/config.ts`) include the file extension — `jane-doe.md`.
-- **Glob loader** (`glob()` in `src/content.config.ts`) strips it — `jane-doe` — so you must append `.md` when building `@file` paths.
+- **Glob loader** (`glob()` in `src/content.config.ts`) — `entry.filePath` is the file's path from the project root, with its extension (`src/content/team/jane-doe.md`). Build `@file` paths from it. `entry.id` has the extension stripped, so it doesn't name the file.
+- **Legacy collections** (`type: "content"` in `src/content/config.ts`) have no `filePath`; `entry.id` includes the extension (`jane-doe.md`), so join it to the collection folder.
 
 Check which loader the collection uses before constructing paths.
 
 ```astro
 {teamMembers.map((member) => (
   <div>
-    <editable-image data-prop={`@file[/src/content/team/${member.id}].avatar`}>
+    <editable-image data-prop={`@file[/${member.filePath}].avatar`}>
       <img src={member.data.avatar.src} alt={member.data.avatar.alt} />
     </editable-image>
-    <h3 data-editable="text" data-prop={`@file[/src/content/team/${member.id}].name`}>
+    <h3 data-editable="text" data-prop={`@file[/${member.filePath}].name`}>
       {member.data.name}
     </h3>
   </div>
 ))}
 ```
 
-The same `entry.id` caveat applies to [listing pages](../visual-editing-reference.md#listing-page-editables-with-file):
+The same applies to [listing pages](../visual-editing-reference.md#listing-page-editables-with-file):
 
 ```astro
 {entries.map(entry => (
   <article
     data-editable="text"
     data-type="block"
-    data-prop={`@file[/src/content/work/${entry.id}].@content`}
+    data-prop={`@file[/${entry.filePath}].@content`}
   >
     <entry.Content />
   </article>
@@ -351,7 +351,7 @@ A blog detail page typically has a hero driven by top-level frontmatter plus a m
   {readingTime && ` • ${readingTime}`}
 </p>
 <h1 data-editable="text" data-prop="title">{title}</h1>
-<img data-editable="image" data-prop-src="image" src={image} alt={title} />
+<img data-editable="image" data-prop-src="image" data-prop-alt="image_alt" src={image} alt={image_alt} />
 
 <div data-editable="text" data-prop="@content">
   <Content />
@@ -390,7 +390,7 @@ _inputs:
 
 ### Including `.astro` pages in collections
 
-Pages with source editables should be in the pages collection so editors can find and open them. Add specific `.astro` filenames to the collection's glob alongside `"*.md"` — only pages that actually have editable regions. Exclude pages with no visually editable content (search, 404, tag listings). Set `_enabled_editors: [visual]` for the collection: `.astro` files can only use the visual editor, since their JS frontmatter isn't parseable as data. See [configuration-gotchas.md § Pages collection](../../cloudcannon-configuration/astro/configuration-gotchas.md#pages-collection-including-astro-pages).
+Put pages with source editables in a collection so editors can find and open them; when unsure which, use the pages collection. Add specific `.astro` filenames to the collection's glob alongside `"*.md"` — only pages that actually have editable regions. Exclude pages with no visually editable content (search, 404, tag listings). Set `_enabled_editors: [visual]` for the collection: `.astro` files can only use the visual editor, since their JS frontmatter isn't parseable as data. See [configuration-gotchas.md § Pages collection](../../cloudcannon-configuration/astro/configuration-gotchas.md#pages-collection-including-astro-pages).
 
 ### Identifying source editable candidates during audit
 
@@ -398,10 +398,14 @@ During Phase 1, run hardcoded text through the [audit.md classification census](
 
 ## Astro components in source editables
 
-Source editables cannot handle Astro component syntax — the rich text editor strips non-standard JSX. When a presentational component (a styled `<Link>`, say) appears inside content that should be source-editable, choose one of:
+Source editables cannot handle Astro component syntax — the rich text editor strips non-standard JSX. They suit pages that are mainly rich text with a few inline elements at most ([base § When to use source editables](../visual-editing-reference.md#when-to-use-source-editables)).
+
+**When a source-editable page needs components** beyond an occasional styled link, refactor it: move the content into a content file with a layout, and render each component as an `<editable-component>` over frontmatter (an array of components, say). Editors then get structured inputs for each component instead of markup in a rich text region.
+
+For the odd component inside prose:
 
 1. **Inline as plain HTML + CSS** — replace the component with its HTML equivalent (`<a>` for `<Link>`) and replicate the styling with CSS selectors. Works well for simple wrappers around native elements. Avoid utility classes on the inline HTML; use contextual rules (e.g. `article a { … }`) instead.
-2. **Define a snippet** — for components with meaningful props, configure a `_snippets` entry so editors get a structured interface. Enable `snippet: true` in `_editables.content` to expose the toolbar button.
+2. **Define a snippet** — for a component with meaningful props, configure a `_snippets` entry so editors get a structured interface. Enable `snippet: true` in `_editables.content` to expose the toolbar button. A page that needs more snippets than prose is a sign to refactor as above.
 
 The rule: if the component just wraps a native element with styles, inline it. If it has props, state, or non-trivial rendering, make it a snippet.
 
@@ -504,10 +508,11 @@ registerAstroComponent("call-to-action", CallToAction);
 
 ### Non-Astro framework components
 
-React, Vue and Svelte components re-render inside registered Astro components once their renderer is imported in `registerComponents.ts`:
+React, Preact, Vue and Svelte components re-render inside registered Astro components once their renderer is imported in `registerComponents.ts`:
 
 ```typescript
 import "@cloudcannon/editable-regions/astro-react-renderer";
+import "@cloudcannon/editable-regions/astro-preact-renderer";
 import "@cloudcannon/editable-regions/astro-vue-renderer";
 import "@cloudcannon/editable-regions/astro-svelte-renderer";
 ```
@@ -516,7 +521,11 @@ Import only the renderers for frameworks used inside registered components — e
 
 **State resets in islands too.** A `client:*` island inside a registered Astro component mounts as a new app on every re-render, so its state resets after every edit, as a registered React, Vue or Svelte component's does → [../visual-editing-reference.md § React, Vue and Svelte components](../visual-editing-reference.md#react-vue-and-svelte-components).
 
-**Solid has no renderer.** Convert Solid components — to `.astro` unless the component needs complex client-side state, otherwise to another supported framework — or keep the original and use `ENV_CLIENT` to render an [editing fallback](#editing-fallbacks-solid-or-complex-components).
+**Frameworks with no built-in renderer** (Solid, say), in order of preference:
+
+1. Convert the component — to `.astro` unless it needs complex client-side state, otherwise to a framework with a renderer.
+2. Keep the original and use `ENV_CLIENT` to render an [editing fallback](#editing-fallbacks-solid-or-complex-components).
+3. As a last resort, add a renderer with `addFrameworkRenderer` from `@cloudcannon/editable-regions/astro` → [editable-regions `docs/astro.md` § Custom framework renderers](https://github.com/CloudCannon/editable-regions/blob/main/docs/astro.md#custom-framework-renderers).
 
 #### React, Vue and Svelte components
 
@@ -563,7 +572,7 @@ registerAstroComponent("announcement", AnnouncementDisplay);
 </editable-component>
 ```
 
-**When to use one:** Solid components that can't be converted; components using third-party DOM libraries (Swiper, GSAP); Web Components with shadow DOM that don't serialize cleanly; anything too complex for the editor to re-render directly.
+**When to use one:** components in a framework with no renderer (Solid, say) that can't be converted; components using third-party DOM libraries (Swiper, GSAP); Web Components with shadow DOM that don't serialize cleanly; anything too complex for the editor to re-render directly.
 
 **Keep the fallback in sync.** It duplicates markup, so mirror structural changes. Keep both in the same directory with clear names (`Announcement.tsx` + `AnnouncementDisplay.astro`).
 
@@ -571,7 +580,7 @@ registerAstroComponent("announcement", AnnouncementDisplay);
 
 `ENV_CLIENT` in Astro is a Vite `define` of the bare identifier `ENV_CLIENT` — not `import.meta.env.ENV_CLIENT`, which is `undefined` in the editor bundle, so a guard written that way never fires. The package's types declare it as a global; if TypeScript still reports it, add `declare const ENV_CLIENT: boolean;` to `src/env.d.ts`. See [base § Detecting the editor](../visual-editing-reference.md#detecting-the-editor-and-skipping-build-only-logic) for what it does and does not affect.
 
-- **Solid components** — these throw runtime errors in editable regions, even nested inside supported wrappers.
+- **Components in a framework with no renderer** (Solid, say) — these throw runtime errors in editable regions, even nested inside supported wrappers.
 - **Components with complex DOM management** (Swiper carousels and similar) — their JS conflicts with editable region DOM manipulation.
 - **Server-only APIs** — `getImage` from `astro:assets`, or `fetch` to external APIs at render time. Guard with `ENV_CLIENT` for a simplified client-side path that skips optimization.
 - **React, Vue and Svelte islands** that fetch, submit forms, or load third-party scripts — gate with `window.inEditorMode` → [../visual-editing-reference.md § React, Vue and Svelte components](../visual-editing-reference.md#react-vue-and-svelte-components).
@@ -579,8 +588,8 @@ registerAstroComponent("announcement", AnnouncementDisplay);
 ### Astro-specific caveats on component regions
 
 - Astro components importing `astro:content` or `astro:assets` need the integration's Vite plugin, which shims those modules for client-side rendering.
-- React, Vue or Svelte components inside registered Astro components (e.g. `react-icons`) need that framework's renderer import (see [Non-Astro framework components](#non-astro-framework-components)). Without it, the re-render fails with "NoMatchingRenderer". Each renderer's `check` only claims components of its own framework, so import order doesn't matter. `NoMatchingRenderer` has a second cause no renderer fixes: SVG files imported as components. See [SVG component imports](#module-compatibility-in-the-editable-regions-client-bundle).
-- There is no Solid renderer; Solid components always error and must be converted or given fallbacks.
+- React, Preact, Vue or Svelte components inside registered Astro components (e.g. `react-icons`) need that framework's renderer import (see [Non-Astro framework components](#non-astro-framework-components)). Without it, the re-render fails with "NoMatchingRenderer". Each renderer's `check` only claims components of its own framework, so import order doesn't matter. `NoMatchingRenderer` has a second cause no renderer fixes: a registered component, or anything it renders, uses an SVG imported as a component. See [SVG component imports](#module-compatibility-in-the-editable-regions-client-bundle).
+- A component in a framework with no built-in renderer (Solid, say) errors on re-render unless the site adds a renderer for it; see [Non-Astro framework components](#non-astro-framework-components) for the options.
 
 ## How the Astro integration works
 
@@ -610,12 +619,13 @@ The wrapper is stored in `window.cc_components[key]`, where the component region
 - `Astro.props` — passed through from CloudCannon's prop data
 - `Astro.slots` — shimmed with `has()` and `render()` via `renderSlotToString`
 - `Astro.request` — shimmed as `new Request(window.location.href)`, one new instance per `createAstro` call
+- `Astro.locals` — an empty object shared by the whole re-render. Middleware doesn't run in the editor, so values it sets on `locals` are `undefined`; guard a nested read (`Astro.locals.user?.name`) or render an `ENV_CLIENT` fallback
 
-**That list is exhaustive — every other `Astro.*` global is missing.** `Astro.url`, `Astro.locals`, `Astro.site`, `Astro.params`, `Astro.currentLocale`, `Astro.cookies` and `Astro.response` are not in the re-render context. Reads return `undefined`, or throw `UnavailableAstroGlobal`, depending on the call shape the compiler emitted.
+**That list is exhaustive — every other `Astro.*` global is missing.** `Astro.url`, `Astro.site`, `Astro.params`, `Astro.currentLocale`, `Astro.cookies` and `Astro.response` are not in the re-render context. Reads return `undefined`, or throw `UnavailableAstroGlobal`, depending on the call shape the compiler emitted.
 
-**MUST:** before registering a component, grep it — and everything it renders — for `Astro.` other than `props`, `slots` and `request`.
+**MUST:** before registering a component, grep it — and everything it renders — for `Astro.` other than `props`, `slots`, `request` and `locals`.
 
-**Why:** the failure is fatal to the whole component and invisible before the editor opens it. `astro build` renders server-side, where every global is real, so a bare `new URL(Astro.url)` in a header ships green and then fails with `TypeError: Failed to construct 'URL': Invalid URL` on re-render. Third-party components count — see [astro-icon](#astro-icon) for a package that trips this.
+**Why:** the failure is fatal to the whole component and invisible before the editor opens it. `astro build` renders server-side, where every global is real, so a bare `new URL(Astro.url)` in a header ships green and then fails with `TypeError: Failed to construct 'URL': Invalid URL` on re-render. Third-party components count.
 
 Guard with the shimmed request:
 
@@ -680,9 +690,9 @@ The `editableRegions()` integration builds a client bundle that re-renders regis
 
 **Third-party virtual modules** — modules like `virtual:astro-icon` aren't intercepted at all, since the resolver only handles `astro:*` prefixed imports. Their own Vite plugins resolve them in the same build pipeline. As long as the emitted module is browser-safe, they work. Most Vite virtual modules emit static data or pure JS at build time, so this is the common case.
 
-**What doesn't work** — components using Node-only APIs at runtime (filesystem access, `process.env`, native binaries) fail in the browser context. Solid has no renderer and needs an editing fallback.
+**What doesn't work** — components using Node-only APIs at runtime (filesystem access, `process.env`, native binaries) fail in the browser context. Components in a framework with no built-in renderer (Solid, say) need the options in [Non-Astro framework components](#non-astro-framework-components).
 
-**SVG component imports** — in the site build, `import Icon from './x.svg'` (or `import.meta.glob` over `.svg` files) gives an Astro component that renders `<svg>`. In the client bundle the same import compiles to image metadata (`{src, width, height, format}`), so rendering it throws `NoMatchingRenderer: Unable to render 'Icon'`. `astro build` passes and the `Astro.*` grep doesn't catch it. In registered components, and everything they render, import SVGs as raw strings and inline them:
+**SVG component imports** — a registered component, or anything it renders, uses an SVG imported as a component (`import Logo from './logo.svg'` then `<Logo />`, a common pattern for inline icons). In the site build, that import (or `import.meta.glob` over `.svg` files) gives an Astro component that renders `<svg>`. In the client bundle the same import compiles to image metadata (`{src, width, height, format}`), so rendering it throws `NoMatchingRenderer: Unable to render 'Logo'`. `astro build` passes and the `Astro.*` grep doesn't catch it. In registered components, and everything they render, import SVGs as raw strings and inline them:
 
 ```astro
 ---
@@ -692,62 +702,13 @@ const svg = icons[`../icons/${name}.svg`];
 {svg && <Fragment set:html={svg} />}
 ```
 
-### `astro-icon`
+## Components in `<template>` blueprints
 
-A common example of a third-party virtual module that works — except for one version-dependent crash. `virtual:astro-icon`'s Vite plugin emits serialized JSON at build time and `@iconify/utils` is pure JS, so the module chain itself is browser-safe. What changes between versions is the `Astro` global `Icon.astro` uses to key its sprite-dedup `WeakMap`. Check the installed version before registering any component that renders an `<Icon>`.
-
-| `astro-icon` | `WeakMap` keyed on           | Effect in the editor                                                                                                                                                                                                                                                    |
-| ------------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ≤ 1.1.5      | `Astro.request` — shimmed    | Cosmetic. A new `Request` per `createAstro` call means dedup never hits, so every icon emits its full `<symbol>` instead of reusing `<use href>`. Correct for a re-render anyway — a `<use href>` into an earlier pass's detached document would dangle. Nothing to do. |
-| ≥ 1.2.0      | `Astro.locals` — not shimmed | **Fatal.** `WeakMap.set(undefined, …)` throws, so every registered component containing an `<Icon>` dies with `TypeError: Invalid value used as weak map key`. `astro build` is unaffected.                                                                             |
-
-On ≥ 1.2.0, in this order:
-
-1. **Check whether `@cloudcannon/editable-regions` supplies `Astro.locals` yet.** A release that does fixes this for every package at once and makes the rest of this section unnecessary — check before adding project plumbing.
-2. **Pin `astro-icon` to `1.1.x`** if nothing on the site needs 1.2.
-3. **Alias astro-icon's cache module in the client environment only.** `Icon.astro` imports `{ cache } from "./cache.js"`, which is a bare `new WeakMap()`. Point that import at a cache that ignores unkeyable keys:
-
-```ts
-// src/cloudcannon/iconCache.ts
-const real = new WeakMap<object, unknown>();
-const keyable = (k: unknown): k is object =>
-  (typeof k === "object" && k !== null) || typeof k === "function";
-
-export const cache = {
-  get: (k: unknown) => (keyable(k) ? real.get(k) : undefined),
-  set(k: unknown, v: unknown) {
-    if (keyable(k)) real.set(k, v);
-    return this;
-  },
-};
-```
-
-```ts
-// astro.config.ts — in vite.plugins, with `import { fileURLToPath } from "node:url"`
-{
-  name: "cc-astro-icon-cache",
-  enforce: "pre",
-  applyToEnvironment: (environment) => environment.name === "client", // Vite 6+
-  resolveId(source, importer) {
-    if (source === "./cache.js" && importer?.includes("astro-icon/components/Icon.astro")) {
-      return fileURLToPath(new URL("./src/cloudcannon/iconCache.ts", import.meta.url));
-    }
-  },
-}
-```
-
-Scoping to the client environment keeps the production build untouched — verify by grepping `dist/` for the shim, which should appear only in the `registerComponents.*.js` chunk. Every icon then emits its own `<symbol>`, which is the ≤ 1.1.5 behaviour above.
-
-**Build-time issues** (astro-icon specific, unrelated to editable-regions):
-
-1. **Missing `src/icons/` directory** — `astro-icon` always tries to load a `local` icon set from `src/icons/`. If the directory doesn't exist the build fails with `Unable to load the "local" icon set!`. Fix: create an empty `src/icons/`.
-2. **Empty icon props in `<template>` blueprints** — Astro renders `<template>` contents server-side. If a blueprint passes an empty icon name the build fails with `Unable to locate "" icon!`. Guard on a truthy name:
+Astro renders `<template>` array blueprints server-side with empty props. A component that fails on an empty value fails the build — an icon component given an empty name, for example (`Unable to locate "" icon!` from astro-icon). Guard such components on a truthy value:
 
 ```astro
 {icon && <Icon aria-hidden="true" name={icon} />}
 ```
-
-This applies to any component rendered inside a `<template>` array blueprint where prop values may be empty.
 
 ## Troubleshooting
 

@@ -15,7 +15,7 @@ How the main agent runs a migration: it orchestrates, and each phase runs in a s
 
 **Phase subagent**:
 
-- Owns one phase, or one chunk of one when `plan.md` splits it.
+- Owns one phase, or one chunk of one when the phase is split — see [§ Splitting a phase](#splitting-a-phase).
 - Reads its phase docs per [reading-order.md](reading-order.md), does the work, tracks the phase's checklist items, and writes the phase note — see [SKILL.md § Per-phase workflow](SKILL.md#per-phase-workflow).
 - Never dispatches subagents of its own.
 
@@ -31,7 +31,7 @@ Give each subagent:
 
 - The skills directory and the detected SSG
 - The phase (and chunk scope, if any) and the docs to read first
-- The notes to read as input — `audit.md` and every earlier phase note, plus `plan.md` if it exists
+- The notes to read as input — `audit.md` and every earlier phase note
 - The note to write, and when to stop: the phase's row in [SKILL.md § Phase handoff readiness](SKILL.md#phase-handoff-readiness) is met
 - The answers the user has already given that bear on this phase
 - The return format below
@@ -55,7 +55,7 @@ At most 10 lines:
 ## What runs when
 
 - One subagent per phase, in order. The next phase starts only once the current phase's readiness row is verified.
-- Phases 3 and 4 split into chunks only when `plan.md` lists them. Chunks run one at a time, in the listed order; the first chunk sets the patterns the rest follow (`plan.md` § Global decisions).
+- A phase splits into chunks only per [§ Splitting a phase](#splitting-a-phase).
 - Nothing runs in parallel. Phases and chunks share `cloudcannon.config.yml`, layouts, component registration and the build output.
 
 ## Working files
@@ -66,65 +66,13 @@ Keep the folder at handoff. The user needs the baselines and logs if a check in 
 
 ## Verification
 
-The agent that did a phase never verifies it. Verification checks the phase's readiness row and checklist; it doesn't redo or re-review the work.
-
-| Sizing (below)      | Who verifies                                                                                                    |
-| ------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Not tripped         | The orchestrator, with cheap checks: the note exists, the build exits 0, a grep finds the expected config entry |
-| Tripped (`plan.md`) | A fresh verifier subagent per phase. It returns pass or fail per readiness and checklist item                   |
+The agent that did a phase never verifies it. A fresh verifier subagent checks each phase, or each chunk, against its readiness row and checklist, and returns pass or fail per item. It doesn't redo or re-review the work. On a host without a subagent tool, the orchestrator verifies against the same rows.
 
 Failures go back to the subagent that did the work — continued if the host allows, otherwise a new one briefed with the failure list. Then verify again with a fresh verifier.
 
-## Sizing
+## Splitting a phase
 
-Evaluate at the end of Phase 1, against `.cloudcannon/migration/audit.md`:
-
-| Signal                                                                                                                      | Threshold | Source                                                                       |
-| --------------------------------------------------------------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------- |
-| Total pages — each backed by a content file or a static route; generated listing, taxonomy and pagination pages don't count | > 30      | Audit § Pages and routing                                                    |
-| Hardcoded template → YAML conversions                                                                                       | > 15      | Audit census table rows recommending page-builder or fixed-schema collection |
-| Distinct collections — each with its own schema; data files don't count, and collections sharing one schema count once      | > 5       | Audit § Content collections + new collections from census                    |
-
-If any 2 are tripped, the audit subagent writes `.cloudcannon/migration/plan.md` from the template below. The orchestrator shows the user the chunk list in a few lines and waits for a go before Phase 2.
-
-| Shape                         | When                                                                                                            |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| **Vertical (per-collection)** | Page-builder pages or unique-shape collections dominate — each unit has its own schema/visual-editing decisions |
-| **Horizontal (per-phase)**    | Collections are mostly uniform — repetitive per-collection work benefits from one mental model at a time        |
-
-## `.cloudcannon/migration/plan.md` template
-
-```markdown
-# Migration plan
-
-## Sizing
-
-- Total pages: <n> (threshold >30: <tripped|ok>)
-- Hardcoded → YAML conversions: <n> (threshold >15: <tripped|ok>)
-- Distinct collections: <n> (threshold >5: <tripped|ok>)
-- Tripped: <count>/3
-
-## Shape
-
-<vertical|horizontal> — because: <one-line reason>
-
-## Chunks
-
-Each row is one subagent dispatch, run in order. Phases 2 and 5 are one row each.
-
-| #   | Scope                            | Phase | Inputs                     | Output                    |
-| --- | -------------------------------- | ----- | -------------------------- | ------------------------- |
-| 1   | <e.g. all collections — config>  | 2     | audit.md                   | configuration.md          |
-| 2   | <e.g. blog collection — content> | 3     | audit.md, configuration.md | content.md (blog section) |
-| 3   | <...>                            | ...   | ...                        | ...                       |
-
-## Global decisions (set by the first chunk of each phase; later chunks follow them)
-
-- Collection URL patterns
-- Shared structures (`_structures`)
-- Snippet configs (if MDX components, shortcodes or inline HTML)
-- Editable-regions setup (Astro: `registerComponents.ts`; Hugo: module import and the `editable-regions` partial; Eleventy: the plugin and the bundle script tag on the Liquid path, nothing on the Nunjucks path; Next.js: the `EditableRegions` root in `app/layout.tsx` or `pages/_app`, the `CloudCannonEditor` gated dynamic import, `componentMap.ts` and `registerComponents.ts`; Nuxt: the `EditableRegions` root in each layout, `isCustomElement`, the `cloudcannon.client.ts` plugin, `componentMap.ts` and `registerComponents.ts`; SvelteKit: the `EditableRegions` root and the gated `onMount` import in the root `+layout.svelte`, `componentMap.js` and `registerComponents.js`)
-```
+One subagent per phase is the default. Split a phase into chunks only when it's too big for one subagent, such as a site with a very large content set. Tell the user the chunk list before dispatching. Chunks run one at a time and write to the phase's one note. The first chunk sets the patterns the rest follow — collection URLs, shared structures, snippet configs, the editable-regions setup — and records them under **Decisions and why**.
 
 ## Repetition → script
 

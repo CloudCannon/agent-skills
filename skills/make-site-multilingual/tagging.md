@@ -238,7 +238,7 @@ Easy to miss, because nothing looks broken: the page body translates, the browse
 
 Head elements sit **outside** the `<main data-rosey-root=...>` container, so they get no namespace from it. Their keys are global — spell the namespace into the key string (`about:page_title`) to keep them grouped alongside that page's body keys in the locale editors.
 
-**Tag both `<title>` and the description.** The title is the high-value half (browser tab, search-result heading) and needs only a plain `data-rosey`. The description is invisible on the page and drags in the `attrs-explicit` JSON form — but it's one more tagged element and one more key, and an untranslated snippet in every locale is a real gap. Title-only is defensible for a throwaway demo; **don't quietly ship it on a production site** — ask first.
+**Tag both `<title>` and the description.** The title is the high-value half (browser tab, search-result heading) and needs only a plain `data-rosey`. The description is invisible on the page and drags in the `attrs-explicit` JSON form — but it's one more tagged element and one more key, and an untranslated snippet in every locale is a real gap. Title-only is defensible for a throwaway demo; **don't quietly ship it on a live site** — ask first.
 
 Watch for pages with **no `seo` frontmatter** — they fall back to a site-wide description, so several `*:page_description` keys end up holding the same sentence. Give those one shared key rather than making translators repeat themselves.
 

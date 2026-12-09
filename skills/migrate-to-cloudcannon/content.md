@@ -182,7 +182,7 @@ Write the data files as JSON or YAML. CloudCannon also edits TOML, CSV and TSV, 
 3. Update the consuming components to read the data files, and strip the moved values from the code.
 4. Add `data_config` entries, and `file_config` entries with `_inputs` and `_structures`, in the CloudCannon config.
 
-When a module keeps importing the moved JSON, scripts and tests that Node runs directly need `with { type: "json" }` on the import; the SSG's bundler builds without it. Check build steps that scan source files by extension, such as icon collectors and font subsetting, still see the values that moved.
+When a module keeps importing the moved JSON, scripts and tests that Node runs directly need `with { type: "json" }` on the import; the SSG's bundler builds without it. Check that build steps that scan source files by extension still see the values that moved.
 
 After extraction, audit the consuming component for hardcoded values (icons, colours, link targets, label text, image paths) and move those into the data file too. If an editor can see it and it could reasonably vary, it belongs in the data file. Which treatment each shared section gets is in [cc-friendly-conventions.md § Shared-UI treatment table](cc-friendly-conventions.md#shared-ui-treatment-table).
 

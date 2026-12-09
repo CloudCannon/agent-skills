@@ -169,7 +169,3 @@ In Next.js the usual outcome is:
   **Why:** a text region rejects non-strings — see [Value types per region](../../cloudcannon-visual-editing/editable-regions.md#value-types-per-region).
 - **Styled HTML in strings** — `dangerouslySetInnerHTML` on values holding classes or layout `<br>`. See [../content.md § Styled HTML in front matter](../content.md#styled-html-in-front-matter).
 - **Load-time behaviour** — see [../audit.md § Load-time behaviour](../audit.md#load-time-behaviour).
-
-## 7. Sectioning recommendation
-
-Record total pages as [orchestration.md § Sizing](../orchestration.md#sizing) counts them, pages to convert to page-builder or fixed-schema entries, and distinct collections. If any two of {pages > 30, conversions > 15, collections > 5} are tripped, write `.cloudcannon/migration/plan.md` from [orchestration.md § Sizing](../orchestration.md#sizing) and return. Phase 2 waits for the user's go on the plan.

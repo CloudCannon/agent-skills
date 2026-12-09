@@ -125,7 +125,11 @@ For block-level rich text (paragraphs, headings, lists) in a frontmatter field, 
 <div class="content" data-editable="text" data-prop="@content">…</div>
 ```
 
-An `@content` region mounts its editor as the page loads, and the editor's own rendering of the markdown replaces the site's. When the site's renderer adds output the editor doesn't — markdown extensions, highlighted code, generated heading anchors — add `data-defer-mount`: the site's rendering stays until an editor clicks into the body.
+An `@content` region mounts its editor as the page loads, and the editor's own rendering of the markdown replaces the site's. When the site's renderer adds output the editor doesn't, in this order:
+
+1. Match the editor's rendering with CSS where you can — heading anchors, code block styling.
+2. Use [snippets](../cloudcannon-snippets/SKILL.md) for markdown extension syntax.
+3. Add `data-defer-mount` when the site's rendering must stay on screen — highlighted code, generated anchors. The site's rendering then stays until an editor clicks into the body.
 
 **Choosing `data-type` for HTML-rendered fields.** This applies to any field rendered as HTML, whether inserted directly or produced by a markdown parser. Keep the original element and don't add `data-type` unless there's a reason to. Two signals that `data-type="block"` is needed:
 
@@ -140,12 +144,12 @@ Also watch for content working around element limitations — `<br>` tags inside
 
 **Regions inside interactive elements:**
 
-| Host                                                        | What happens                                                                                                            | Fix                                                                                                                                                                                                                               |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A text region on a `<summary>`                              | The text is editable, but clicking it no longer toggles the `<details>`, so its contents are sidebar-only               | Render `<details open>` in editor mode: in a re-rendered component, add `open` under the editor flag; in a page template, an editor-only script that sets `open` on marked `<details>` elements when `window.inEditorMode` is set |
-| A text region inside a `<button>`                           | Each click into the text also fires the button's click handler (keystrokes don't)                                       | Guard the click action under `window.inEditorMode`, or keep the region off interactive elements                                                                                                                                   |
-| A text region inside an `<a>`                               | The text region cancels clicks on itself, so clicking the text edits it and only clicks elsewhere in the link follow it | Keep the region; nothing to add                                                                                                                                                                                                   |
-| A region in an accordion panel a script or CSS toggle hides | The panel stays closed until clicked, and a toggle input laid over the title can block clicks on the title's region     | Show every panel, and lift the toggle input off the title, under `.cms-editor-active`                                                                                                                                             |
+| Host                                        | What happens                                                                                                                      | Fix                                                                                                                                                                                                                               |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A text region on a `<summary>`              | The text is editable, but clicking it no longer toggles the `<details>`, so its contents are sidebar-only                         | Render `<details open>` in editor mode: in a re-rendered component, add `open` under the editor flag; in a page template, an editor-only script that sets `open` on marked `<details>` elements when `window.inEditorMode` is set |
+| A text region inside a `<button>`           | Each click into the text also fires the button's click handler (keystrokes don't)                                                 | Guard the click action under `window.inEditorMode`, or keep the region off interactive elements                                                                                                                                   |
+| A text region inside an `<a>`               | The text region cancels clicks on itself, so clicking the text edits it and only clicks elsewhere in the link follow it           | Keep the region; nothing to add                                                                                                                                                                                                   |
+| A region in a closed accordion or tab panel | The panel's regions are hidden, so they can't be clicked; a transparent toggle input over the title swallows clicks on its region | Show every panel under `.cms-editor-active`; if a toggle input covers the title, move it off the title under `.cms-editor-active`                                                                                                 |
 
 For the page-template script, check `window.inEditorMode` immediately and again on `DOMContentLoaded` and `load`, and mark the elements with a neutral attribute (`data-open-in-editor`) rather than touching every `<details>`.
 
@@ -216,12 +220,12 @@ Wrap the container with `data-editable="array"` and each item with `data-editabl
 Array items get CRUD controls (reorder, add, delete) automatically. Without a registered component renderer, items won't visually re-render after data changes — the user saves and refreshes. Text and image regions within items still work in real time.
 
 **MUST:** render every entry of an array region, in content order.
-**Why:** the editor pairs the nth `array-item` with the nth entry, so a filtered, sorted or sliced list sends edits, moves and deletes to the wrong entry.
+**Why:** the editor pairs the nth `array-item` with the nth entry, so a filtered, sorted or sliced list sends edits, moves and deletes to the wrong entry. In the editor the region renders one item per entry regardless, so a filtered list shows every entry there, and hand-set item indexes are overwritten.
 
 - **Hide** an entry that shouldn't show with CSS (a class or the `hidden` attribute), rather than filtering it out.
 - **Guard** empty content inside each item, never the item itself.
 - **Move** a separator or other element rendered between items into the item, and let the parent place it (`li + li::before`, or hide the first item's copy).
-- **Bind by index** when filtering is essential, as on a list with filters, sorting or pagination that visitors use: no array region, and each item's fields bound by its original index (`@data[footer].sections.3.title`). Editors lose on-page add, remove and reorder, and keep them in the sidebar. Computed fields re-render only when a registered component wraps the whole list, bound to the whole array.
+- **Bind by index** only as a last resort, when filtering is essential, as on a list with filters, sorting or pagination that visitors use: no array region, and each item's fields bound by its original index (`@data[footer].sections.3.title`). With no array region there are no on-page add, remove and reorder controls; editors use the sidebar for those. Computed fields re-render only when a registered component wraps the whole list, bound to the whole array. This applies to a frontmatter or data-file array; a listing of collection entries binds each card with [`@file`](#listing-page-editables-with-file) instead.
 
 **Choosing where the component boundary goes.** When conditional elements, style bindings, or computed content need live updates, a registered component is needed **somewhere**. Default for a uniform list: wrap the **parent** that owns the whole array in `<editable-component>`, one registration for the section. Alternative: put `data-component` on **each** `array-item` and register each item type separately — the [page builder](#page-builder-blocks) pattern. Parent and per-item boundaries can be combined when the layout needs it. Start with the parent wrap; reach for per-item when item types differ or each row should own its re-render scope.
 
@@ -237,7 +241,31 @@ Array items get CRUD controls (reorder, add, delete) automatically. Without a re
 </ul>
 ```
 
-**Give an empty array container a box.** When the list is empty the editor puts its "Add item" button inside the container, which may have no height or width. Add editor-only CSS (under `.cms-editor-active`) with enough `min-height` and `min-width` for the button. On a site that ships precompiled utility CSS (Tailwind), a class the site doesn't already use isn't in the stylesheet — put this CSS in the site's own custom CSS file rather than adding utility classes. When the template leaves an empty list out (`{items.length > 0 && …}`), render the container anyway, and hide it outside the editor when it has no items, so the site's output stays the same.
+**Always render the array container.** A template that leaves the container out when the list is empty leaves the editor nowhere to put "Add item". Render the container every time, and hide it outside the editor when it has no items, so the site's output stays the same:
+
+```jsx
+// Before: no <ul> when items is empty
+{
+  items.length > 0 && (
+    <ul data-editable="array" data-prop="items">
+      …
+    </ul>
+  );
+}
+
+// After: the <ul> is always there, hidden outside the editor when empty
+<ul data-editable="array" data-prop="items" hidden={items.length === 0}>
+  …
+</ul>;
+```
+
+```css
+.cms-editor-active [data-editable="array"][hidden] {
+  display: block;
+}
+```
+
+**Give an empty array container a box.** When the list is empty the editor puts its "Add item" button inside the container, which may have no height or width. Add editor-only CSS (under `.cms-editor-active`) with enough `min-height` and `min-width` for the button. On a site that ships precompiled utility CSS (Tailwind), a class the site doesn't already use isn't in the stylesheet — put this CSS in the site's own custom CSS file rather than adding utility classes.
 
 ### When HTML `<template>` blueprints are needed
 
@@ -320,7 +348,7 @@ Page builder blocks need **both** on the same element. Without `data-component`,
 
 `<editable-component>` is for **standalone** component regions that are not inside an array.
 
-**`data-component-key` / `data-id-key` on the array wrapper** tell CloudCannon which data field identifies the component type and the stable identity of each item. They are needed because when the array is empty there are no child elements to read, and CloudCannon still needs to know which field to consult. `data-component` / `data-id` on each child are the resolved runtime values. The key name is arbitrary. Since December 2025 `data-id-key` and `data-id` **default** to the `data-component-key` and `data-component` values, so when the identity field and the component field are the same — the common case — both can be omitted. Full attribute semantics are in [editable-regions.md § Complex array attributes](editable-regions.md#complex-array-attributes-wrapper-vs-item).
+**`data-component-key` / `data-id-key` on the array wrapper** tell CloudCannon which data field identifies the component type and the stable identity of each item. They are needed because when the array is empty there are no child elements to read, and CloudCannon still needs to know which field to consult. `data-component` / `data-id` on each child are the resolved runtime values. The key name is arbitrary. `data-id-key` and `data-id` **default** to the `data-component-key` and `data-component` values, so when the identity field and the component field are the same — the common case — both can be omitted. Full attribute semantics are in [editable-regions.md § Complex array attributes](editable-regions.md#complex-array-attributes-wrapper-vs-item).
 
 **Nested editables** inside widget components go on the elements that render editable fields. Paths are relative to the component's data scope (the array item), so `data-prop="title"` resolves to `content_blocks[n].title`.
 
@@ -345,7 +373,7 @@ Before adding the wrapper:
 
 - **Grep** for child combinators on the container (`.row > *`, `.content > p`) and `align-items`/`justify-*` rules — they now match the wrapper, or nothing.
 - **Grep** for `:first-child`, `:last-child` and `:nth-child` rules on the children — the wrapper shifts which element they match.
-- **Grep** for adjacent- and general-sibling rules between the children (`.hero + .features`, `.section ~ .section`) — with one wrapper per block, the children are no longer siblings. Add a `:has()` copy of each rule that matches through the wrappers, as a separate rule, and keep the original for pages without them: `.hero + .features { … }` and `:has(> .hero) + :has(> .features) > .features { … }`. In one selector list, a browser without `:has()` drops both.
+- **Grep** for adjacent- and general-sibling rules between the children (`.hero + .features`, `.section ~ .section`) — with one wrapper per block, the children are no longer siblings. Add a `:has()` copy of each rule that matches through the wrappers, as a separate rule, and keep the original for pages without them: `.hero + .features { … }` and `:has(> .hero) + :has(> .features) > .features { … }`.
 - **Grep** for growth on the children (`flex-1`, `flex-grow`, `grid-column` spans) — it now applies inside the wrapper, which doesn't grow.
 - **Check** each child for a `display` it only had because its parent was flex or grid (a flex container blockifies its children). Give the child its own `display` rather than styling the wrapper.
 - **Give** a body wrapper the parent's class when the theme styles the body through it, and cancel any rule that mustn't now apply twice (margins on both the old parent and the wrapper). Check the class for box rules first (`max-width`, `width`, padding): nested, they apply twice and shrink the body. When it has them, give the wrapper its own class instead, and copy the parent's child-combinator rules (`.content > p`) to it.
@@ -455,7 +483,7 @@ Source editables fit short strings, such as an `<h1>` hero title, and rich-text 
 
 - Editors can't add, remove or reorder anything.
 - The content stays in the template file, so editors and developers edit the same file.
-- Components inside a source editable appear as snippets, not rendered components. A section that needs rendered components belongs in a page builder.
+- Source editables suit pages that are mainly rich text, with a few inline elements at most. Components inside one appear as snippets, not rendered components. When the page needs components beyond an occasional styled link, move the content into a content file with a layout and render each component as a component region over frontmatter (a page builder array, say). A page carrying more snippets than standard markdown body content is a sign to refactor.
 
 When refactoring to a content collection would change the rendered HTML in ways the user disallowed, use source editables.
 
@@ -667,7 +695,7 @@ Each function mounts the component into a detached `<div>` and diffs that `<div>
 **MUST:** bind a registered React, Vue or Svelte component's region to an object.
 **Why:** the value becomes the component's props, so a string or an array leaves every declared prop `undefined`.
 
-For a string or array field, bind it with `data-prop-<name>="<field>"` in place of `data-prop`; it arrives as `{ <name>: value }`:
+First reshape the data so the region binds to an object: nest the fields the component needs under one key. When the data can't be reshaped, bind a string or array field with `data-prop-<name>="<field>"` in place of `data-prop`; it arrives as `{ <name>: value }`:
 
 ```html
 <editable-component data-component="author-card" data-prop-author="author">
@@ -687,11 +715,11 @@ The name is lowercased → [editable-regions.md § Quick Attribute Reference](ed
 </editable-image>
 ```
 
-When code maps stored paths to imports, the region wraps the mapped image the same way.
+The same applies when the component's code maps the stored path to an import — an Astro component that looks the path up in an `import.meta.glob` of images and renders the optimised import, say. Wrap the rendered `<img>` in the image region and bind it to the stored path.
 
 **Why:** the component renders the stored path as-is. An image uploaded or picked since the last build isn't in the build output, or in an import map, so it shows broken until the next build. The image region swaps in CloudCannon's preview URL, which shows it straight away.
 
-**State resets on every re-render.** Each re-render mounts a new app, so `useState`, `ref()` and `$state` values return to their initial values after every edit — an open tab or accordion closes.
+**State resets on every re-render.** Each re-render mounts a new app, so `useState`, `ref()` and `$state` values return to their initial values after every edit — an open tab or accordion closes. A plain script behaves differently → [§ Other scripts](#other-scripts).
 
 To make nested content editable within a framework component you may need to refactor it slightly so there are suitable elements to attach editable attributes or web components to. The component handles overall re-rendering; inner text and images should still be individually editable where possible.
 

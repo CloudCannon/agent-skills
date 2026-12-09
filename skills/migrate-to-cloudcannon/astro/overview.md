@@ -9,7 +9,7 @@ This guide covers Astro sites that use:
 - Astro content collections (`src/content/` with `content.config.ts` or `src/content/config.ts`)
 - `.astro` single-file components
 - Static output (`output: "static"` -- the default)
-- Islands architecture with optional framework integrations. `.astro`, React, Vue and Svelte components are supported in editable regions (React, Vue and Svelte need their renderer imported). Solid components throw runtime errors in the visual editor even when nested inside supported components. Convert them to a supported framework, or use `ENV_CLIENT` editing fallbacks (see the `cloudcannon-visual-editing` skill)
+- Islands architecture with optional framework integrations. `.astro`, React, Preact, Vue and Svelte components are supported in editable regions (each non-Astro framework needs its renderer imported). Components in a framework with no built-in renderer, such as Solid, throw runtime errors in the visual editor even when nested inside supported components. Convert them to a supported framework, use `ENV_CLIENT` editing fallbacks, or as a last resort add a custom renderer (see the `cloudcannon-visual-editing` skill)
 
 CloudCannon serves static output. A site that runs on an adapter keeps it for the live site, and CloudCannon builds the prerendered pages for editing — see [server-features.md](../../cloudcannon-configuration/server-features.md) and [cloudcannon-configuration/astro/configuration.md § When the live site runs on an adapter](../../cloudcannon-configuration/astro/configuration.md#when-the-live-site-runs-on-an-adapter).
 

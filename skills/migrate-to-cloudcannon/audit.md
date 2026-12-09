@@ -17,7 +17,7 @@ Record for every site:
 
 ### Forms
 
-Keep pages with forms, and make their content editable like any other page. CloudCannon handles form submissions, so a form is never a reason to leave a page out.
+Keep pages with forms, and make their content editable like any other page. What the form submits to depends on hosting:
 
 | Case                              | What the form submits to                                                                                                                                                                               |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -111,7 +111,7 @@ Two more checks per page template. The SSG's audit guide gives the form each tak
 
 ## Markdown-extension syntax
 
-List the markdown plugins that add syntax (remark, rehype or markdown-it plugins, and the SSG's own extensions). Then grep the content folders for each form they add, with `grep -rnE '<pattern>' <content dirs>`. Check each hit is outside fenced code, where the same characters are literal (`$$` in a code sample):
+List the markdown plugins that add syntax (remark, rehype or markdown-it plugins, and the SSG's own extensions). Then grep the content folders for each form they add, with `grep -rnE '<pattern>' <content dirs>`. Check each hit is outside fenced code, where the same characters are literal (a `$$` in a shell snippet is not math):
 
 | Form                     | Pattern                     |
 | ------------------------ | --------------------------- |

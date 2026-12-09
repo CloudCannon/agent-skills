@@ -35,13 +35,7 @@ Each check names an element you found in the site's source or built output. Name
 - **Hydration errors**, when you had no browser — list the home page and one page per layout for the user to open on the SSG's dev server, and ask them to paste any console errors.
 - **Build settings on a site already on CloudCannon** — when the migration changed the build command, install command or output path, give the user the new values to set before the next build. This includes values changed after a failed first build: `.cloudcannon/initial-site-settings.json` is read only when the site is created — see [configuration.md § Build settings](../cloudcannon-configuration/configuration.md#build-settings).
 - **The live site is hosted elsewhere** — tell the user the CloudCannon site is for editing. Its editor previews the CloudCannon build, so images appear unoptimised when that build turns optimisation off. When the site needs a server, also tell them the live site stays on a host that runs its server features, and that those features show their editing fallbacks in the editor — see [server-features.md](../cloudcannon-configuration/server-features.md).
-- **CloudCannon (human)** — confirm in the hosted environment. On a client-routed site (Nuxt, SvelteKit), send every Visual Editor check there: local `cloudcannon dev` shows the site's own 404 in the preview — see [troubleshooting.md § Serving](../cloudcannon-dev-server/troubleshooting.md#serving).
-  - Inline text regions can be edited in the preview on representative pages
-  - Image regions open the image picker
-  - Array regions show add/remove/reorder controls where arrays were wired
-  - Cross-file editables (`@file`, shared partials) update the intended source file
-  - Saved changes land in the expected files in git
-  - For each file the [round-trip check](content.md#round-trip-check) left for the user, a save from the Content Editor after a one-word edit shows only that word changed in the body's git diff
+- **Checks the migration couldn't run** — list each by name, with its page or file.
 
 Close by telling the user that `.cloudcannon/migration/` keeps the working files, such as build logs, for comparing against if a check fails, and that they can go once the user has signed off.
 
