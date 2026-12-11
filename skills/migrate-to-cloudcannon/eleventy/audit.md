@@ -120,7 +120,3 @@ In Eleventy the usual outcome is:
   **Why:** decides the `markdown` options and whether snippets are needed for it in Phase 2.
 - **Load-time behaviour** — see [../audit.md § Load-time behaviour](../audit.md#load-time-behaviour).
 - **Existing CMS or deployment config** — `netlify.toml`, an `admin/` folder from another CMS, `.github/workflows`; record hosting, headers, redirects and forms as in [../audit.md § Site-wide facts](../audit.md#site-wide-facts).
-
-## 8. Sectioning recommendation
-
-Record total pages as [orchestration.md § Sizing](../orchestration.md#sizing) counts them, pages to convert to page-builder or fixed-schema entries, and distinct collections. If any two of {pages > 30, conversions > 15, collections > 5} are tripped, write `.cloudcannon/migration/plan.md` from [orchestration.md § Sizing](../orchestration.md#sizing) and return. Phase 2 waits for the user's go on the plan.

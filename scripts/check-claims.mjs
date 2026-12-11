@@ -10,7 +10,8 @@
  *   1. Every `--flag` on a `cloudcannon …` invocation exists on *that* command.
  *   2. Every `receiver.method()` in the SDK skill's prose exists on that client.
  *
- * A flag named in prose, away from an invocation, is not checked: telling a
+ * A flag outside the invocation's code span, or named in prose away from one,
+ * is not checked: telling a
  * CLI flag from another tool's by the words around it is guesswork.
  *
  * It checks one direction only. A flag the package gained and the skills never
@@ -60,7 +61,6 @@ const QUIET = ARGV.includes("--quiet");
  * error on a line that happens to read like one gets swallowed.
  */
 const KNOWN_ABSENCES = new Set([
-  "skills/cloudcannon-dev-server/troubleshooting.md::--source",
   "skills/cloudcannon-sdk/SKILL.md::sites",
   "skills/cloudcannon-sdk/resources.md::sites",
 ]);
@@ -139,16 +139,34 @@ function matchCommand(words) {
   return null;
 }
 
+const INVOCATION = /cloudcannon(?:\/cli)?\s+((?:[a-z][a-z0-9-]*\s*){1,3})/;
+
+/**
+ * The text whose flags belong to the invocation: the code span holding it, so
+ * a prose line naming `pnpm --store-dir` beside `cloudcannon dev` checks only
+ * the latter. In a fence, or with no span holding it, the whole line.
+ */
+function invocationScope(line, inFence) {
+  if (inFence) return line;
+  const span = [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1]).find((s) => INVOCATION.test(s));
+  return span ?? line;
+}
+
 for (const file of FILES) {
+  let inFence = false;
   readFileSync(file, "utf8")
     .split("\n")
     .forEach((raw, i) => {
+      if (/^\s*(```|~~~)/.test(raw)) {
+        inFence = !inFence;
+        return;
+      }
       // Link targets are full of `#--anchor-fragments` that read as flags.
-      const line = raw.replace(/\]\([^)]*\)/g, "]()");
+      const line = invocationScope(raw.replace(/\]\([^)]*\)/g, "]()"), inFence);
       const flags = [...line.matchAll(/--([a-z][a-z0-9-]*)/g)].map((m) => m[1]);
       if (!flags.length || !/cloudcannon/i.test(line)) return;
 
-      const invocation = line.match(/cloudcannon(?:\/cli)?\s+((?:[a-z][a-z0-9-]*\s*){1,3})/);
+      const invocation = line.match(INVOCATION);
       const command = invocation ? matchCommand(invocation[1].trim().split(/\s+/)) : null;
       if (!command) return;
 

@@ -13,7 +13,7 @@ Many templates have **no content-backed pages** -- all page data is hardcoded di
 | Homepage filename | `src/content/pages/index.md`; another name opens the wrong URL even when `src/pages/index.astro` renders it — see [../page-building.md § Common mistakes](../page-building.md#common-mistakes) |
 | CMS-created pages | Require a catch-all route at `src/pages/[...slug].astro`                                                                                                                                       |
 | Collection URL    | `url: "/[slug]/"` — `index` slug resolves to `/`                                                                                                                                               |
-| `getEntry` id     | Matches the filename slug — `getEntry('pages', 'index')` for `index.md`                                                                                                                        |
+| `getEntry` id     | The path slug with a trailing `/index` dropped — `getEntry('pages', 'index')` for `index.md` at the folder root, `'en'` for `en/index.md`                                                      |
 
 One `pages` collection holds every unique-layout page — see [../audit.md § Census table](../audit.md#census-table). Its content config schema is a `z.union` with one member per page type, alongside the CloudCannon `schemas:` entries — see step 2.
 

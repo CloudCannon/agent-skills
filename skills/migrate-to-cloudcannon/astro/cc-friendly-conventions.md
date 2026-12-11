@@ -6,7 +6,7 @@ This is not a migration guide — see [overview.md](overview.md) for the full mi
 
 ## Output mode
 
-Use `output: "static"` (Astro's default), and prerender every page editors work on. A site that needs server features keeps them on its production adapter — see [cloudcannon-configuration/astro/configuration.md § When production runs on an adapter](../../cloudcannon-configuration/astro/configuration.md#when-production-runs-on-an-adapter).
+Use `output: "static"` (Astro's default), and prerender every page editors work on. A site that needs server features keeps them on the live site's adapter — see [cloudcannon-configuration/astro/configuration.md § When the live site runs on an adapter](../../cloudcannon-configuration/astro/configuration.md#when-the-live-site-runs-on-an-adapter).
 
 ## Astro version
 
@@ -38,8 +38,8 @@ Use Astro 5+. The CloudCannon editable regions integration (`@cloudcannon/editab
 
 ## Components
 
-- Use `.astro`, React, Vue or Svelte components for anything that will be visually editable in CloudCannon — not Solid.
-  **Why:** Solid has no renderer in editable regions (see [overview.md § Astro scope](overview.md)).
+- Use `.astro`, React, Preact, Vue or Svelte components for anything that will be visually editable in CloudCannon, not a framework without a built-in renderer, such as Solid.
+  **Why:** those need a conversion, an editing fallback, or a custom renderer before they re-render in the editor (see [overview.md § Astro scope](overview.md)).
 - Avoid presentational wrapper components (e.g. a `<Link>` that just renders a styled `<a>`) inside editable content. Use plain HTML + CSS instead.
   **Why:** they'd need snippet configuration to survive editing.
 

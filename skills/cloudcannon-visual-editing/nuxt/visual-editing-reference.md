@@ -13,10 +13,11 @@ Nuxt auto-imports hide data loading: `queryCollection` has no import line to gre
 
 Decide each component's treatment in this order, and take the first that fits:
 
-1. **It renders only from its props:** register it; the page passes the data in.
-2. **It loads its own data** (a data-file import, `useAppConfig`, a query) **and each field maps straight to an element:** leave it unregistered, and give its fields primitive regions, with `@data[<key>]` paths for data files. A header that imports `data/nav.json` and renders `@data[nav]` regions is the typical case.
-3. **It loads its own data and its output is computed:** move the load to the caller, which passes the data as props and wraps the component in `<editable-component data-prop="@data[<key>]">`. Any other prop the caller passes follows [../visual-editing-reference.md § Component prop contract](../visual-editing-reference.md#component-prop-contract).
-4. **Its client behaviour fights re-rendering** (autoplay, its own DOM management): register a display-only twin → [../visual-editing-reference.md § Detecting the editor](../visual-editing-reference.md#detecting-the-editor-and-skipping-build-only-logic), and settle its load-time state → [§ Load-time behaviour](../visual-editing-reference.md#load-time-behaviour-in-the-editor).
+1. **It's a server component** (`.server.vue`, or rendered through `<NuxtIsland>`): don't register it. Nuxt fetches a server component's HTML for each set of props, and the CloudCannon build holds HTML only for the props it built with, so an edited prop gets a 404 and the component disappears. Give it a plain `.vue` twin with the same markup. Register the twin, and render it wherever a registered component rendered the server component.
+2. **It renders only from its props:** register it; the page passes the data in.
+3. **It loads its own data** (a data-file import, `useAppConfig`, a query) **and each field maps straight to an element:** leave it unregistered, and give its fields primitive regions, with `@data[<key>]` paths for data files. A header that imports `data/nav.json` and renders `@data[nav]` regions is the typical case.
+4. **It loads its own data and its output is computed:** move the load to the caller, which passes the data as props and wraps the component in `<editable-component data-prop="@data[<key>]">`. Any other prop the caller passes follows [../visual-editing-reference.md § Component prop contract](../visual-editing-reference.md#component-prop-contract).
+5. **Its client behaviour fights re-rendering** (autoplay, its own DOM management): register a display-only twin → [../visual-editing-reference.md § Detecting the editor](../visual-editing-reference.md#detecting-the-editor-and-skipping-build-only-logic), and settle its load-time state → [§ Load-time behaviour](../visual-editing-reference.md#load-time-behaviour-in-the-editor).
 
 Keep the map in `app/cloudcannon/componentMap.ts`, keyed by the `data-component` value, with each component imported explicitly:
 
@@ -42,15 +43,13 @@ export const componentMap: Record<string, Component> = {
 
 ### Images in registered components
 
-**MUST:** in a registered component that renders an image from a path content stores, wrap the image in an image region bound to that path:
+The rule is in [../visual-editing-reference.md § Images in registered components](../visual-editing-reference.md#images-in-registered-components). In a Vue template:
 
 ```vue
 <editable-image data-prop-src="image" data-prop-alt="image_alt">
   <img :src="image" :alt="image_alt" width="480" height="320" />
 </editable-image>
 ```
-
-**Why:** the component renders the stored path as-is. An image uploaded or picked since the last build isn't in `.output/public`, so it shows broken until the next build. The image region swaps in CloudCannon's preview URL, which shows it straight away.
 
 ## Array blueprints
 
@@ -90,7 +89,7 @@ const TAG_BLUEPRINT = `<li data-editable="array-item"><editable-text data-prop="
 
 ## Detecting the editor in Nuxt
 
-Nuxt has no `ENV_CLIENT`. Registered components render in the site's own client bundle, so there is no separate editor build to branch on. Use `window.inEditorMode` in client code (`onMounted`, a `.client` plugin) and `.cms-editor-active` in CSS — see [../editable-regions-internals.md § Detecting the Visual Editor](../editable-regions-internals.md#detecting-the-visual-editor). Never read `window` during render: the build renders every page on the server, where it doesn't exist.
+Nuxt has no `ENV_CLIENT`. Registered components are the site's own components in its own client bundle, and the editor loads the same deployed build visitors get, so every build-time value is the same in both; only a runtime check can tell them apart. Use `window.inEditorMode` in client code (`onMounted`, a `.client` plugin) and `.cms-editor-active` in CSS — see [../editable-regions-internals.md § Detecting the Visual Editor](../editable-regions-internals.md#detecting-the-visual-editor). Never read `window` during render: the build renders every page on the server, where it doesn't exist.
 
 ## Nuxt Content bodies
 
