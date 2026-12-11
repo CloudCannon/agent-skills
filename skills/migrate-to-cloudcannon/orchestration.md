@@ -23,7 +23,7 @@ How the main agent runs a migration: it orchestrates, and each phase runs in a s
 
 **User rules about agents:** when the user's instructions ask for approval before launching agents, ask once before Phase 1: name the phases and say each runs in its own subagent. Once approved, dispatch without asking again.
 
-**Orchestrator dispatched as a subagent:** the caller's brief stands in for the user. Its approval covers the phase subagents, and blocking questions go back to the caller in the return.
+**Orchestrator dispatched as a subagent:** the caller's brief stands in for the user. Its approval covers the phase subagents, and blocking questions go back to the caller in the return. Non-blocking questions don't stop the run: take each default, and list every open question with the default taken in the final return, so the caller can raise them with the user.
 
 ## Dispatch brief
 

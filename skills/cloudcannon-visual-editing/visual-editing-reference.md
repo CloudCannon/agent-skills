@@ -125,11 +125,10 @@ For block-level rich text (paragraphs, headings, lists) in a frontmatter field, 
 <div class="content" data-editable="text" data-prop="@content">…</div>
 ```
 
-An `@content` region mounts its editor as the page loads, and the editor's own rendering of the markdown replaces the site's. When the site's renderer adds output the editor doesn't, in this order:
+An `@content` region mounts its editor as the page loads, and the editor's own rendering of the markdown replaces the site's. When the site's renderer adds output the editor doesn't:
 
-1. Match the editor's rendering with CSS where you can — heading anchors, code block styling.
+1. Match the editor's rendering with CSS where you can — heading anchors, code block styling. The editor's code blocks have no highlighting, so give them the site's code background and text colours.
 2. Use [snippets](../cloudcannon-snippets/SKILL.md) for markdown extension syntax.
-3. Add `data-defer-mount` when the site's rendering must stay on screen — highlighted code, generated anchors. The site's rendering then stays until an editor clicks into the body.
 
 **Choosing `data-type` for HTML-rendered fields.** This applies to any field rendered as HTML, whether inserted directly or produced by a markdown parser. Keep the original element and don't add `data-type` unless there's a reason to. Two signals that `data-type="block"` is needed:
 
@@ -622,6 +621,29 @@ For sections built around third-party components that don't expose attributes, e
 Use `data-prop="@data[key]"` on `<editable-component>` for a component backed by a data file. See [Shared-data / computed-content handling](#shared-data--computed-content-handling) for the full pattern table.
 
 **Component prop names must match the data file's key names exactly, case-sensitively** — the re-renderer passes data file values straight through as props.
+
+## Layout parts a switch shows or hides
+
+For a layout part that a field shows or hides, such as an announcement bar or a page's "hide banner" switch:
+
+- Always render the part's `<editable-component>` wrapper.
+- Put the show/hide condition inside the component, so a hidden part leaves only the empty wrapper.
+- When the switch lives in a different file from the part's data, such as a page field over a data file, bind it on the same wrapper with `data-prop-<name>`. Add the binding only on pages that have the field.
+
+```astro
+---
+const { hideAnnouncement } = Astro.props;
+const hiddenProp = hideAnnouncement === undefined ? {} : { "data-prop-hidden": "hideAnnouncement" };
+---
+
+<editable-component data-component="announcement" data-prop="@data[navigation].announcement" {...hiddenProp}>
+  <Announcement {...navigation.announcement} hidden={hideAnnouncement} />
+</editable-component>
+```
+
+`Announcement` renders nothing when `hidden` is true.
+
+**Why:** the editor re-renders a component into its wrapper. A wrapper left out when the part is hidden can't bring it back when the switch flips. The wrapper is in the template, so every build of the site has it: outside the editor it is an unstyled, empty inline element with no box. Inside a flex or grid container it is still an item, and can take a gap.
 
 ## Cross-collection select inputs
 

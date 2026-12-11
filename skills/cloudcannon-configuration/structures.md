@@ -298,6 +298,16 @@ Every structure value should include both `picker_preview` and `preview`:
 
 Both accept cascading arrays for `text`, `icon`, `image`, and `subtext`. Default to arrays for consistency. CloudCannon tries each cascade entry in order and uses the first non-empty result. Literal strings (not `{key: ...}` objects) serve as fallbacks.
 
+Preview `text` should tell an editor which item this is. A number, stat value or short code alone doesn't: combine it with a label in a `template` entry, then fall back to a key that names the item, then a literal:
+
+```yaml
+preview:
+  text:
+    - template: "{items[0].value} {items[0].label}"
+    - key: items[0].label
+    - Stats
+```
+
 ```yaml
 label: Hero
 icon: flag

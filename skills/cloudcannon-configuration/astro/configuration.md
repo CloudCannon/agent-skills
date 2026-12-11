@@ -194,6 +194,11 @@ Don't move images out of `src/assets/` into `public/` — if images are in `src/
 
 Optimized image inputs need a per-input `static: ""` (empty string). Without it, CC strips the path prefix and `import.meta.glob` can't resolve the image.
 
+### Content collection `image()` fields
+
+Convert relative paths in fields typed with `image()` in `src/content.config.ts` (`../../assets/images/x.png`) to repo-rooted paths (`/src/assets/images/x.png`), and give the input the optimized per-input paths below.
+**Why:** `image()` resolves a relative path from the content file, which the editor can't preview. It resolves both forms to the same image, so the build doesn't change.
+
 ### Global vs per-input paths
 
 Set global paths for the common case (static) and override per-input for optimized fields:

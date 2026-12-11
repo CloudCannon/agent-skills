@@ -49,10 +49,10 @@ SvelteKit has no `ENV_CLIENT`. Registered components render in the site's own cl
 
 ## Markdown bodies
 
-| The body renders as                                                         | Region                                                                                                                                                                                                                                            |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An mdsvex or mdsx component (`<data.content />`, `<svelte:component this>`) | `data-editable="text" data-prop="@content"` on the element around the component, with the body's styling class on that element; `data-defer-mount` → [../visual-editing-reference.md § Text editing](../visual-editing-reference.md#text-editing) |
-| An HTML string from a markdown parser (`{@html data.html}`)                 | The same region on the `{@html}` host — see [../svelte/visual-editing-reference.md § Text editing](../svelte/visual-editing-reference.md#text-editing)                                                                                            |
+| The body renders as                                                         | Region                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An mdsvex or mdsx component (`<data.content />`, `<svelte:component this>`) | `data-editable="text" data-prop="@content"` on the element around the component, with the body's styling class on that element → [../visual-editing-reference.md § Text editing](../visual-editing-reference.md#text-editing) |
+| An HTML string from a markdown parser (`{@html data.html}`)                 | The same region on the `{@html}` host — see [../svelte/visual-editing-reference.md § Text editing](../svelte/visual-editing-reference.md#text-editing)                                                                        |
 
 An mdsvex body that uses Svelte components needs snippets for each one first → [cloudcannon-snippets/sveltekit/overview.md](../../cloudcannon-snippets/sveltekit/overview.md). A body whose components have no snippets stays out of the region.
 

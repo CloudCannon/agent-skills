@@ -100,6 +100,22 @@ How the template outputs a field decides its region and input:
 </div>
 ```
 
+**Style the editor's code blocks apart from Shiki's.** Shiki styles only `pre.astro-code`. The editor's `pre` in an `@content` region has no class, theme variables or tokens, so the site's inline `code` styles take it over. Give it the theme's code background and text colours under an editor-only selector:
+
+```css
+.cms-editor-active .prose pre:not(.astro-code) {
+  background-color: #24292e;
+  color: #e1e4e8;
+}
+.cms-editor-active .prose pre:not(.astro-code) code {
+  background: none;
+  padding: 0;
+  color: inherit;
+}
+```
+
+Take the colours from the built `pre.astro-code` styles, including a dark-mode pair if the theme has one. Syntax colours can't be matched.
+
 **Editables inside slot content need a concrete host.** `<Fragment>` has no DOM node and cannot carry `data-editable` / `data-prop`. The same applies if you abstract slot content into an `.astro` component: a Fragment root, or multiple roots, leaves no single element to attach the region to.
 
 ```astro

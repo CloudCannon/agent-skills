@@ -172,6 +172,9 @@ No MDX integration or auto-import setup is needed. Raw snippets match the HTML p
 
 For each HTML block found in the audit, ask: does the tag appear in the first-class table below? If yes, configure `markdown.options` (and where relevant, the `_editables.content` toolbar). If no, it's a snippet candidate. Block-level HTML with multiple attributes or nested elements should usually become a snippet.
 
+Before making a snippet for an inline tag, check whether a first-class tag looks the same to readers, such as `<u>` for `<ins>`, and offer the user that swap.
+**Why:** a snippet that repeats a toolbar button gives editors two ways to do one thing.
+
 #### First-class elements
 
 CloudCannon maps these tags to supported editor semantics — **no snippet needed** as long as `markdown.options` align with how the SSG authors them. The toolbar on `_editables.content` surfaces buttons for the supported features — see [configuration-gotchas.md § Match `markdown.options`](../cloudcannon-configuration/configuration-gotchas.md#match-markdownoptions-to-the-sites-renderer-and-the-toolbar-to-markdownoptions).

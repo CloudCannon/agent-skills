@@ -66,6 +66,9 @@ content_blocks: []
 
 Give each page one `<h1>`. Keep it where the site's own pages put it: in the first block when its blocks open with a hero heading, otherwise from `title` above the blocks.
 
+When a block's rich-text field opens with a heading in most of its instances, as when a template passes a whole HTML slot, give the block an optional `heading` input and keep the rest as the body. Render the heading as the same element with the same classes, and check with a script that heading plus body rebuild each old value.
+**Why:** a heading field gives editors a clear place to type, and the block a sidebar label.
+
 ### Structures
 
 Define a structure for each block type, with the key the SSG's dispatcher reads to pick the block's template as the discriminator. For 5+ block types, use the [split co-located approach](../cloudcannon-configuration/structures.md#split-co-located-approach-5-block-types).

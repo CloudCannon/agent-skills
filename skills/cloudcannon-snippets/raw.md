@@ -232,6 +232,55 @@ _snippets:
 
 Note: `named_args` and `tab_content` are in the same `params` block as `repeating_tabs` — the sub-parser inherits them and uses them to parse the inline template.
 
+#### Line-prefixed blocks: GitHub-style alerts
+
+**MUST:** set `strict_whitespace: true` on a snippet for a line-prefixed block (`> [!NOTE]`), and empty `block.leading` and `block.trailing` on its repeating lines.
+**Why:** otherwise a save adds a blank line after the header, which splits a multi-line alert into an empty alert and a plain blockquote.
+
+```yaml
+_snippets:
+  alert_list:
+    snippet: |-
+      > [![[alert_type]]][[alert_header]]
+      >
+      [[alert_lines]]
+    inline: false
+    strict_whitespace: true
+    params:
+      alert_type:
+        parser: content
+        options:
+          editor_key: alert_type
+          raw: true
+          forbidden_tokens: ["]", "\n"]
+      alert_header:
+        parser: content
+        options:
+          editor_key: alert_header
+          raw: true
+          optional: true
+          forbidden_tokens: ["\n"]
+      alert_lines:
+        parser: repeating
+        options:
+          snippet: "> [[alert_line]]"
+          editor_key: alert_lines
+          style:
+            output: block
+            between: "\n"
+            block:
+              leading: ""
+              trailing: ""
+      alert_line:
+        parser: content
+        options:
+          editor_key: line
+          raw: true
+          forbidden_tokens: ["\n"]
+```
+
+A one-line alert is a second snippet, `> [![[alert_type]]][[alert_header]]\n> [[alert_body]]`, with `strict_whitespace: true` and no repeating param.
+
 ### `wrapper` — embed one inline pattern inside another
 
 Like `repeating`, but produces a single instance instead of an array. The `options.snippet` is an **inline template string** (same rules as `repeating` — NOT a snippet name reference). The sub-parser inherits the parent's `params`.

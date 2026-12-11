@@ -74,15 +74,12 @@ A save rewrites every code block in the body, whether or not the editor touched 
 
 Set `code_block_fences` only on a site with nested fences: elsewhere it rewrites fences for nothing.
 
-A snippet for fences with options. The space after `[[language]]` means a plain fence (` ```svelte `) doesn't match and stays an ordinary code block:
+A snippet for fences with options. The space after `[[language]]` means a plain fence (` ```svelte `) doesn't match and stays an ordinary code block. The leading `\n` means it matches only fences at the start of a line:
 
 ````yaml
 _snippets:
   code_block_with_options:
-    snippet: |-
-      ```[[language]] [[code_options]]
-      [[code]]
-      ```
+    snippet: "\n```[[language]] [[code_options]]\n[[code]]\n```"
     inline: false
     strict_whitespace: true
     params:
@@ -106,6 +103,11 @@ _snippets:
 ````
 
 The code is `raw`, so a snippet's syntax inside it stays text.
+
+**MUST:** keep the leading `\n` in a fence snippet.
+**Why:** without it, the snippet also matches a fence indented inside a list item, partway along the line, and a save pulls the content after it into the list. In MDX that can break the build.
+
+Fences indented inside list items don't match, so a save drops their options. Tell the user which files have them, and point editors to the source view for those files.
 
 ---
 

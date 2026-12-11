@@ -275,6 +275,7 @@ Work through these, then the SSG's checklist, before moving to the next phase. O
 
 - [ ] `_inputs` configured for common field types (images, dates, dropdowns, hidden fields)
 - [ ] Every input has explicit config, with no reliance on type inference from the field name
+- [ ] A collection or global input for a key that nested fields also use (`title`, `description`, `image`) sets `required`, a `label` or a `comment` only as `$.key`, unless every nested field with that name should get them. Structure values with the key define their own input for it — see [inputs.md § The file root](inputs.md#the-file-root)
 - [ ] Every `select` and `multiselect` has its options configured — see [configuration-gotchas.md § Editor-owned option lists](configuration-gotchas.md#editor-owned-option-lists)
 - [ ] Icon fields are `type: select` with `value_key: id` and named values, and `allow_create: true` only when the icon library resolves any name — see [configuration-gotchas.md § Configure icon fields as select inputs](configuration-gotchas.md#configure-icon-fields-as-select-inputs)
 - [ ] Enum-like keys inside structure `value:` blocks — `icon`, `variant`, `target`, `size`, `align`, `theme`, `columns` — each have an `_inputs` entry on the structure value itself. Sweep `cloudcannon.config.yml` and every `*.cloudcannon.structure-value.yml` for those keys — see [configuration-gotchas.md § Where the input definition goes](configuration-gotchas.md#where-the-input-definition-goes)
