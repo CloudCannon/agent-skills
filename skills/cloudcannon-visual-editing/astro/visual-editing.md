@@ -10,7 +10,7 @@ Run the setup script to handle steps 1-3 automatically:
 bash <skills-dir>/cloudcannon-visual-editing/scripts/setup-editable-regions-astro.sh .
 ```
 
-Run it from the site root; `<skills-dir>` is wherever the skills are installed (for example `.agents/skills`).
+Run it from the site root (the `.` argument); `<skills-dir>` is wherever the skills are installed (for example `.agents/skills`). When the site adds its integrations somewhere other than `astro.config.*`, such as an integration of its own, don't run the script: install the package with the site's pinned package manager, and add `editableRegions()` where the site adds its other integrations.
 
 This installs the package (falling back to `--legacy-peer-deps` if needed), adds the Astro integration to `astro.config.mjs`, and creates `src/cloudcannon/registerComponents.ts`. Verify the results — especially that `editableRegions()` was placed inside the integrations array, not after it. Then add a conditional import in the base layout so `registerComponents` only loads inside CloudCannon's Visual Editor:
 
@@ -24,7 +24,7 @@ This installs the package (falling back to `--legacy-peer-deps` if needed), adds
 </script>
 ```
 
-`window.inEditorMode` is set to `true` by CloudCannon inside the Visual Editor iframe. The dynamic `import()` keeps the registration JavaScript out of production page loads — it only loads when the page is being edited. It does not keep out the CSS: Astro links the styles of every component reachable from `registerComponents.ts` on every page that includes the layout, including components the page never renders. Register only components that need re-rendering — if `registerComponents.ts` or `componentMap.ts` uses `import.meta.glob`, narrow it to the block directory, or import components explicitly — and diff the built CSS before and after adding the import.
+`window.inEditorMode` is set to `true` by CloudCannon inside the Visual Editor iframe. The dynamic `import()` keeps the registration JavaScript out of production page loads — it only loads when the page is being edited. The import defers only JavaScript: Astro links the styles of every component reachable from `registerComponents.ts` on every page that includes the layout, so live pages ship CSS for components they never render, and any global (unscoped) styles in those components apply site-wide. Register only components that need re-rendering — if `registerComponents.ts` or `componentMap.ts` uses `import.meta.glob`, narrow it to the block directory, or import components explicitly — and diff the built CSS before and after adding the import.
 
 Use a relative path for the `import()` — `@cloudcannon/...` looks like an npm scope and will resolve to the package, not your local file.
 
@@ -39,6 +39,7 @@ When the site uses a page builder with a `BlockRenderer`, create a shared `src/c
 | `@cloudcannon/editable-regions/astro-integration`     | Astro integration for `astro.config.mjs` (build-time)                                                                         |
 | `@cloudcannon/editable-regions/astro`                 | `registerAstroComponent()` for client-side component re-rendering                                                             |
 | `@cloudcannon/editable-regions/astro-react-renderer`  | Side-effect import: registers the React renderer (needed when React components are used inside registered Astro components)   |
+| `@cloudcannon/editable-regions/astro-preact-renderer` | Side-effect import: registers the Preact renderer (needed when Preact components are used inside registered Astro components) |
 | `@cloudcannon/editable-regions/astro-vue-renderer`    | Side-effect import: registers the Vue renderer (needed when Vue components are used inside registered Astro components)       |
 | `@cloudcannon/editable-regions/astro-svelte-renderer` | Side-effect import: registers the Svelte renderer (needed when Svelte components are used inside registered Astro components) |
 
@@ -58,11 +59,9 @@ Run through these after setup, before starting on editable regions:
 - [ ] The `editableRegions()` integration is in the `integrations` array in `astro.config.mjs` (inside the array, not after it)
 - [ ] `src/cloudcannon/registerComponents.ts` exists with commented-out examples
 - [ ] Base layout conditionally imports `registerComponents` inside `if (window.inEditorMode)`
-- [ ] `registerComponents.ts` imports `@cloudcannon/editable-regions/astro-<framework>-renderer` for each framework the site uses → [Non-Astro framework components](visual-editing-reference.md#non-astro-framework-components)
-- [ ] If `astro-icon` is installed, the `src/icons/` directory exists (it fails the build without it, even if empty)
-- [ ] Every registered component, and everything it renders, has been grepped for `Astro.` reads other than `props`, `slots` and `request` — nothing else exists in a re-render, and the failure is invisible at build time → [Runtime shims](visual-editing-reference.md#how-the-astro-integration-works)
+- [ ] `registerComponents.ts` imports `@cloudcannon/editable-regions/astro-<framework>-renderer` for each framework used inside a registered component → [Non-Astro framework components](visual-editing-reference.md#non-astro-framework-components)
+- [ ] Every registered component, and everything it renders, has been grepped for `Astro.` reads other than `props`, `slots`, `request` and `locals` — nothing else exists in a re-render, and the failure is invisible at build time → [Runtime shims](visual-editing-reference.md#how-the-astro-integration-works)
 - [ ] Every registered component, and everything it renders, has been grepped for `.svg` imports — SVG component imports throw `NoMatchingRenderer` in a re-render; use `?raw` + `set:html` → [SVG component imports](visual-editing-reference.md#module-compatibility-in-the-editable-regions-client-bundle)
-- [ ] `astro-icon`, if installed, is ≤ 1.1.5 — or ≥ 1.2.0 with the `Astro.locals` crash addressed → [astro-icon](visual-editing-reference.md#astro-icon)
 - [ ] `astro build` passes cleanly after setup
 
 ## Completeness checklist

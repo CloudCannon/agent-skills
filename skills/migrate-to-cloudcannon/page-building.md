@@ -43,11 +43,11 @@ Review the audit's component inventory for components used on more than one page
 
 Check whether the base layout supports a generic title-and-body page. If it does, add a `default` schema for simple markdown pages.
 
-One-off pages with their own route (homepage, contact, 404) get a schema for editing, but stay off the Add button: a second copy would have no route of its own. See [configuration.md § New files and the Add button](../cloudcannon-configuration/configuration.md#new-files-and-the-add-button).
+One-off pages with their own route (homepage, contact, 404) get a schema for editing, but stay off the Add button: a second copy would have no route of its own. A page whose route does more than render content, such as a form bound to that route, keeps its route this way, whatever its section count. See [configuration.md § New files and the Add button](../cloudcannon-configuration/configuration.md#new-files-and-the-add-button).
 
 ## Array-based page builder
 
-A schema with a `content_blocks` array lets editors assemble pages from reusable blocks in any order. Use one when the site has 3+ reusable block components (heroes, banners, features, CTAs, testimonials, rich text). With fewer, give each page type its own schema instead.
+A schema with a `content_blocks` array lets editors assemble pages from reusable blocks in any order. A page the section above sends to a page builder gets one when the site has 3+ reusable block components (heroes, banners, features, CTAs, testimonials, rich text). With fewer, it gets a schema of its own whose fields are its sections, in the same `pages` collection.
 
 Define the structures during the configuration phase. **Why:** the content phase uses them as the blueprint for field completeness. The full structures reference (inline vs split, field completeness, previews, deriving from components) is in [structures.md](../cloudcannon-configuration/structures.md).
 
@@ -63,6 +63,11 @@ hero_content:
 draft: false
 content_blocks: []
 ```
+
+Give each page one `<h1>`. Keep it where the site's own pages put it: in the first block when its blocks open with a hero heading, otherwise from `title` above the blocks.
+
+When a block's rich-text field opens with a heading in most of its instances, as when a template passes a whole HTML slot, give the block an optional `heading` input and keep the rest as the body. Render the heading as the same element with the same classes, and check with a script that heading plus body rebuild each old value.
+**Why:** a heading field gives editors a clear place to type, and the block a sidebar label.
 
 ### Structures
 

@@ -4,7 +4,7 @@ Start from the output of the [quick checks](overview.md#quick-checks), then fill
 
 ## 1. Static generation readiness
 
-**MUST:** stop and **ask the user** before Phase 2 when the site needs anything in the table below. Each one needs a server, and CloudCannon serves the output of `nuxt generate`.
+**MUST:** stop and **ask the user** before Phase 2 when the site needs anything in the table below. Each one needs a server, and the CloudCannon build is the output of `nuxt generate`. When the site keeps these features, the live site stays on a host that runs them, and the CloudCannon build gets editing fallbacks — see [server-features.md](../../cloudcannon-configuration/server-features.md).
 **Why:** a site that depends on these builds and then behaves differently on a static host. Removing them changes the site, so it is the user's call.
 
 | Found                                                                                                                         | Under `nuxt generate`                                                                                           |
@@ -134,7 +134,3 @@ In Nuxt the usual outcome is:
   **Why:** a text region rejects non-strings — see [Value types per region](../../cloudcannon-visual-editing/editable-regions.md#value-types-per-region).
 - **Styled HTML in strings** — `v-html` on values holding classes or layout `<br>`. See [../content.md § Styled HTML in front matter](../content.md#styled-html-in-front-matter).
 - **Load-time behaviour** — see [../audit.md § Load-time behaviour](../audit.md#load-time-behaviour).
-
-## 7. Sectioning recommendation
-
-Record total pages as [orchestration.md § Sizing](../orchestration.md#sizing) counts them, pages to convert to page-builder or fixed-schema entries, and distinct collections. If any two of {pages > 30, conversions > 15, collections > 5} are tripped, write `.cloudcannon/migration/plan.md` from [orchestration.md § Sizing](../orchestration.md#sizing) and return. Phase 2 waits for the user's go on the plan.

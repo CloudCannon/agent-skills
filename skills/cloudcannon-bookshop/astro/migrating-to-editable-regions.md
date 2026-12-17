@@ -111,11 +111,11 @@ const Component = componentMap[Astro.props._type];
 
 Loop over the maps in `registerComponents.ts`, each with its own function → [visual editing § BlockRenderer architecture](../../cloudcannon-visual-editing/astro/visual-editing-reference.md#blockrenderer-architecture):
 
-| Component type                             | Register with                                                                                                   |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `.astro`                                   | `registerAstroComponent(name, component)` from `@cloudcannon/editable-regions/astro`                            |
-| `.astro` that renders React, Vue or Svelte | The same, plus that framework's `import "@cloudcannon/editable-regions/astro-<framework>-renderer"` first       |
-| `.jsx` / `.tsx`                            | `registerReactComponent(name, component)` from `@cloudcannon/editable-regions/react` — keep the blocks as React |
+| Component type                                     | Register with                                                                                                   |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `.astro`                                           | `registerAstroComponent(name, component)` from `@cloudcannon/editable-regions/astro`                            |
+| `.astro` that renders React, Preact, Vue or Svelte | The same, plus that framework's `import "@cloudcannon/editable-regions/astro-<framework>-renderer"` first       |
+| `.jsx` / `.tsx`                                    | `registerReactComponent(name, component)` from `@cloudcannon/editable-regions/react` — keep the blocks as React |
 
 ```ts
 import { registerAstroComponent } from "@cloudcannon/editable-regions/astro";

@@ -27,6 +27,8 @@ Add a rule where a bad value breaks the site or its build, not to enforce style:
 | `time`, `object`                                                         | `required`                                                                                                                              |
 | `array`, `multiselect`, `multichoice`                                    | `required`, `min_items` / `max_items`, `unique_on` — a JSON Path: `'$'` for an array of primitives, `'$.path'` for a key on each object |
 
+Set `min` only on a required number: an editor who empties an optional number fails it, and can't clear the field.
+
 On a `select`, `pattern` and the length keys need `allow_create: true`. Every key has a `<key>_message` that replaces the default error.
 
 ## Patterns

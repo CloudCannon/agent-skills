@@ -15,7 +15,7 @@ For each collection, compare content files against the Zod schema in `content.co
 - **Required fields:** a required Zod field missing from a file fails schema validation and breaks the build. Add the field to the files, or make the schema `.optional()` / `.nullish()`. Prefer matching what the schema expects.
 - **Defaults:** a field with `z.default(...)` is filled in at runtime only — write it into the files.
 - **`draft`:** `!data.draft` treats a missing key as `false`, so the build is safe without it; write it anyway for the editor.
-- **Dates:** `z.coerce.date()` accepts both Date objects and ISO strings — keep the files on ISO 8601 regardless.
+- **Dates:** `z.coerce.date()` accepts both Date objects and ISO strings — keep the files on ISO 8601 regardless. Make an optional date `z.coerce.date().nullish()`: with `.optional()`, the `null` CloudCannon writes for an empty date coerces to 1970-01-01.
 
 ### Image paths
 

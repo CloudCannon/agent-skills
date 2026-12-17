@@ -2,7 +2,7 @@
 
 CloudCannon hosting reads response headers and redirects from `.cloudcannon/routing.json`. It replaces a framework's `headers()` and `redirects()` config, simple rewrites, and another host's `_headers`, `netlify.toml` or `vercel.json`. It applies only to sites CloudCannon hosts. Full reference: [Configure custom routing](https://cloudcannon.com/documentation/developer-articles/configure-custom-routing/).
 
-Invalid JSON in the file fails the build.
+Invalid JSON in the file fails the build. For a site in a subfolder, the file goes at the repository root, beside `initial-site-settings.json`.
 
 ## Redirects and rewrites (`routes`)
 
@@ -20,6 +20,12 @@ Invalid JSON in the file fails the build.
 - **Order** matters: the first rule whose `from` matches wins.
 
 A redirect can point to a URL fragment but can't match one, because the browser never sends the fragment.
+
+After a site switches to trailing slashes, redirect the old slash-less URLs. Limit the rule to the sections that changed, and skip paths with a file extension:
+
+```json
+{ "from": "^/(docs|blog)((?:/[^./]+)*)$", "to": "/$1$2/", "status": 301 }
+```
 
 ## Headers (`headers`)
 

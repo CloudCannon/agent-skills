@@ -14,7 +14,7 @@ npx @cloudcannon/cli configure generate --auto --initial-site-settings --ssg <ss
 
 The individual `detect-*` subcommands, for cross-checking the audit, are in [cloudcannon-cli-guide.md](cloudcannon-cli-guide.md). A site that already has CloudCannon config keeps it — see [SKILL.md § Do this before writing any configuration](SKILL.md#do-this-before-writing-any-configuration).
 
-When the CLI is unavailable (sandbox network limits, a version mismatch), write the config by hand from the audit. The review and customization below still apply.
+When the CLI is unavailable (sandbox network limits, a version mismatch), or the content files don't exist yet because a later phase creates them, write the config by hand from the audit. The review and customization below still apply.
 
 ## Review the generated config
 
@@ -94,6 +94,10 @@ A name clash needs no config. When an upload's name already exists, CloudCannon 
 Remove each collection that holds only one file. Move a lone page into the `pages` collection, with its own schema when its fields differ (see [schemas.md](schemas.md)), and move section data shared across pages (a CTA, testimonials) into a data file. The SSG's `configuration.md` has the steps.
 
 **Why:** a collection of one adds a sidebar entry with nothing to browse.
+
+Two collections stay with one file: the `data` collection for site settings, and one collection per locale when locales need URL prefixes one `url` can't give (`en/` at `/`, `de/` at `/de/`).
+
+When the files for one collection live in different folders, ask the user. Suggest moving them into one folder when the built site stays the same, and update the routes that read them. Don't point one collection at a shared parent folder instead: editors then browse that folder's subfolders, not a list of pages.
 
 ### Split nested subdirectories into their own collections
 
@@ -221,6 +225,7 @@ Write `.cloudcannon/README.md` for editors. It shows on the Site Dashboard, so i
 - **Site settings:** where site-wide settings live (theme, navigation, social links)
 - **New pages:** if a collection or schema sets `new_preview_url`, that a new page previews an existing page until it's built, and which page that is when it isn't the home page
 - **Rich text components:** if the site has `_snippets`, the components editors can insert
+- **Writing limits:** characters the site can't take in body text, when its SSG file names any
 
 Write in plain language. Leave out technical terms such as YAML, front matter, schema and SSG, and the SSG's name and tools.
 
@@ -250,7 +255,7 @@ Work through these, then the SSG's checklist, before moving to the next phase. O
 
 ### Files
 
-- [ ] `cloudcannon.config.yml` exists and is valid YAML
+- [ ] The CloudCannon config file exists and is valid
 - [ ] Build settings are nested under `"build"` in `.cloudcannon/initial-site-settings.json`
 - [ ] The build command alone produces the complete output — see [build-commands.md § Checks](build-commands.md#checks)
 - [ ] `.cloudcannon/README.md` exists with editor-facing documentation
@@ -270,6 +275,7 @@ Work through these, then the SSG's checklist, before moving to the next phase. O
 
 - [ ] `_inputs` configured for common field types (images, dates, dropdowns, hidden fields)
 - [ ] Every input has explicit config, with no reliance on type inference from the field name
+- [ ] A collection or global input for a key that nested fields also use (`title`, `description`, `image`) sets `required`, a `label` or a `comment` only as `$.key`, unless every nested field with that name should get them. Structure values with the key define their own input for it — see [inputs.md § The file root](inputs.md#the-file-root)
 - [ ] Every `select` and `multiselect` has its options configured — see [configuration-gotchas.md § Editor-owned option lists](configuration-gotchas.md#editor-owned-option-lists)
 - [ ] Icon fields are `type: select` with `value_key: id` and named values, and `allow_create: true` only when the icon library resolves any name — see [configuration-gotchas.md § Configure icon fields as select inputs](configuration-gotchas.md#configure-icon-fields-as-select-inputs)
 - [ ] Enum-like keys inside structure `value:` blocks — `icon`, `variant`, `target`, `size`, `align`, `theme`, `columns` — each have an `_inputs` entry on the structure value itself. Sweep `cloudcannon.config.yml` and every `*.cloudcannon.structure-value.yml` for those keys — see [configuration-gotchas.md § Where the input definition goes](configuration-gotchas.md#where-the-input-definition-goes)
@@ -292,7 +298,7 @@ Work through these, then the SSG's checklist, before moving to the next phase. O
 - [ ] `<br />` tags in plain-text front matter that simulate lists are converted to HTML lists in `type: html` fields, or split into arrays. `<br />` in rich text fields is fine
 - [ ] `markdown.options.table` is `true` if any content file has Markdown-syntax tables
 - [ ] Every toolbar button whose `markdown.options` key is off saves HTML the site's renderer keeps
-- [ ] Every boolean, switch or enum field in `_inputs` has a conditional render in the template. A switch that toggles nothing is a broken field
+- [ ] Every boolean, switch or enum field in `_inputs` changes the render, or its `comment` says what it's for (metadata such as a structured-data type). A switch that toggles nothing on the page and says nothing is a broken field
 - [ ] For every `data-editable="text"` region with a template fallback (`|| "default"`), the schema or structure-value default sets the same text as a real value, and existing content files are backfilled. Editors can't see a template fallback
 - [ ] `grep -n "type: markdown" cloudcannon.config.yml`: every hit has its own `options:` block
 - [ ] `grep -nE '(: |- )[&*][A-Za-z_]|<<:' cloudcannon.config.yml` finds no YAML anchors, aliases or merge keys — see [configuration-gotchas.md § No YAML anchors or aliases](configuration-gotchas.md#no-yaml-anchors-or-aliases)

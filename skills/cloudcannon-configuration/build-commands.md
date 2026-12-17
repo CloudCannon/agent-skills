@@ -78,8 +78,10 @@ Use this table over `cloudcannon configure detect-build-commands`, which suggest
 
 Any `yarn` on the path honours a committed `yarnPath`, so a Yarn Berry site needs `.yarnrc.yml` and the release under `.yarn/releases/` committed, and nothing else.
 
-**MUST:** pin the package manager's version so CloudCannon installs with the version used locally. Set `packageManager` in `package.json` to that exact version. For pnpm, also run that version in `install_command`: `npx pnpm@<version> install --frozen-lockfile`.
+**MUST:** pin the package manager's version so CloudCannon installs with the version used locally. Set `packageManager` in `package.json` to that exact version. For pnpm, also run that version in `install_command`: `npx pnpm@<version> install --frozen-lockfile`, and in `build_command` when a script calls `pnpm` again, such as a workspace's filtered build (`npx pnpm@<version> --filter <package> build`). For npm, run that version the same way: `npx npm@<version> ci`.
 **Why:** CloudCannon preinstalls npm, pnpm and Yarn, at versions that may differ from the site's. A different pnpm major can reject the lockfile or block dependency build scripts the local version ran.
+
+Don't rely on Corepack in `install_command` (`corepack enable`, `corepack pnpm`): Node 25 and later don't ship it. The `npx pnpm@<version>` form works on every Node version.
 
 ## Node version
 
@@ -89,7 +91,7 @@ Any `yarn` on the path honours a committed `yarnPath`, so a Yarn Berry site need
 | `package.json` `engines.node` only | The major of the local `node -v` when the range allows it, otherwise the range's lowest major (`">=20"` → `"20"`) |
 | Neither                            | Unset, which builds on CloudCannon's default, Node 22                                                             |
 
-The version must also meet each minimum below. When the table gives a lower one, set `build.node_version` to the highest of them; when the site pins a lower one in `.nvmrc` or `.node-version`, tell the user and recommend raising it.
+The version must also meet each minimum below. When the table gives a lower one, set `build.node_version` to the highest of them; when the site pins a lower one in `.nvmrc`, `.node-version` or `engines.node`, tell the user and recommend raising it there too. With `engine-strict=true` in `.npmrc`, the install fails when the build's Node is outside `engines.node`, as when `.nvmrc` sits below its minimum.
 
 - The framework's minimum, named in the SSG's `configuration.md`
 - The pinned package manager's own `engines.node` (npm 11 needs 20.17)

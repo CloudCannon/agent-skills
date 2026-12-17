@@ -56,6 +56,9 @@ collections_config:
 `default` is a special schema key: a file with no `_schema` uses the collection's `default` schema. A file that uses any other schema sets `_schema` to that schema's key, in the front matter or at the top level of a data file. Hide `_schema` in `_inputs`.
 
 - **Omit** `_schema` on files that use `default`, unless the site's own code reads `_schema` (an Astro `z.discriminatedUnion("_schema", …)`), in which case every file sets it.
+- **MUST:** treat `_schema: default` like a missing `_schema` wherever the site's code reads it. CloudCannon writes the schema key into a file on its first edit, so a file that omitted `_schema` gains `_schema: default`.
+  **Why:** code that branches on whether `_schema` is set sends the saved file down the other branch, and its page can drop out of the build.
+- Read `_schema` to type or validate a file's data. Decide which route renders a file from its folder or an explicit list, not from its schema.
 - **MUST:** make every `_schema` value, and every `add_options[].schema`, exactly a key under that collection's `schemas`. It's the key, not the schema file's name: a file on `post: { path: .cloudcannon/schemas/post.md }` sets `_schema: post`, and one on `default: { path: .cloudcannon/schemas/post.md }` sets nothing.
   **Why:** a file whose `_schema` names no schema in its collection doesn't open. The editor logs `SchemaNotFoundError` and stays on the collection list. `cloudcannon validate` doesn't check this.
 

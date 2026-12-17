@@ -41,16 +41,18 @@ A config that already sets `source` works. To remove it, prefix its value to eve
 
 The install and build commands run from the repository root, for every site.
 
-| Key               | Value                                                                                             |
-| ----------------- | ------------------------------------------------------------------------------------------------- |
-| `install_command` | The install where the lockfile is: at the root for a workspace, or `cd sites/marketing && npm ci` |
-| `build_command`   | `cd sites/marketing && npm run build`, or the workspace's filtered build                          |
-| `output_path`     | From the root: `sites/marketing/dist`                                                             |
+| Key               | Value                                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `install_command` | The install where the lockfile is: at the root for a workspace, or `cd sites/marketing && npm ci`                        |
+| `build_command`   | `cd sites/marketing && npm run build`, or the workspace's filtered build (`npx pnpm@<version> --filter marketing build`) |
+| `output_path`     | From the root: `sites/marketing/dist`                                                                                    |
 
 Choose the install command for the package manager as in [build-commands.md § Package manager](build-commands.md#package-manager).
 
 **MUST:** put `.cloudcannon/initial-site-settings.json` at the repository root, never in a site folder.
 **Why:** CloudCannon reads only the root file, once, when a site is created. A copy in a site folder is ignored.
+
+A migration's working notes go in the site's folder — see [migrate-to-cloudcannon § Migration notes](../migrate-to-cloudcannon/SKILL.md#migration-notes).
 
 Every site created from the repository starts with that one file's settings. Write it for the first site. Set each other site's build settings after creating it, with `cloudcannon sites update-build-config` — see [`cloudcannon-cli` § Changing build configuration](../cloudcannon-cli/commands.md#changing-build-configuration).
 

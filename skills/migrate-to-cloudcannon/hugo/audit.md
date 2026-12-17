@@ -129,7 +129,3 @@ In Hugo the usual outcome is:
 - **GitHub-style alerts** in content (`> [!NOTE]`, rendered by Hugo 0.132+ render hooks). The script counts them.
   **Why:** a save through the rich text editor escapes the marker and breaks the alert — see [cloudcannon-snippets/hugo/overview.md § GitHub-style alerts](../../cloudcannon-snippets/hugo/overview.md#github-style-alerts).
 - **Existing CMS or deployment config** — `netlify.toml`, `.forestry/`, `static/admin/`, `.github/workflows`; record hosting, headers, redirects and forms as in [../audit.md § Site-wide facts](../audit.md#site-wide-facts).
-
-## 7. Sectioning recommendation
-
-Record total pages as [orchestration.md § Sizing](../orchestration.md#sizing) counts them, pages to convert to page-builder or fixed-schema entries, and distinct collections. If any two of {pages > 30, conversions > 15, collections > 5} are tripped, write `.cloudcannon/migration/plan.md` from [orchestration.md § Sizing](../orchestration.md#sizing) and return. Phase 2 waits for the user's go on the plan.

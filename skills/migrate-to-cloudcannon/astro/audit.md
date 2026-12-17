@@ -14,8 +14,8 @@ Use its output as a starting point, then fill in the sections below with finding
 
 - Astro version (check `package.json`)
 - **Bookshop.** If the script reports Bookshop markers, read [cloudcannon-bookshop](../../cloudcannon-bookshop/SKILL.md) now. It changes Phases 2 to 4.
-- Framework integrations and versions (React, Vue, Svelte, Solid -- look for `@astrojs/*` packages).
-  **Why:** React, Vue and Svelte each need their renderer imported in `registerComponents.ts`; Solid components are unsupported in editable regions (see [overview.md § Astro scope](overview.md)). For each Solid component, decide: convert to a supported framework, or keep it and provide an editing fallback.
+- Framework integrations and versions (React, Preact, Vue, Svelte, Solid -- look for `@astrojs/*` packages).
+  **Why:** React, Preact, Vue and Svelte each need their renderer imported in `registerComponents.ts`; Solid has no built-in renderer (see [overview.md § Astro scope](overview.md)). For each Solid component, decide: convert to a supported framework, keep it and provide an editing fallback, or as a last resort add a custom renderer.
 - CSS framework (Tailwind, etc.)
 - Markdown processing: remark/rehype plugins, MDX support (`@astrojs/mdx`)
 - Package manager and version — see [build-commands.md § Package manager](../../cloudcannon-configuration/build-commands.md#package-manager)
@@ -66,9 +66,6 @@ Document the component hierarchy:
 - **Shortcode components** auto-imported for MDX (check `astro.config.mjs` for MDX `remarkPlugins` or custom components)
 
 Flag components that are good candidates for visual editing (hero banners, feature sections, CTAs) vs. those better suited to the data panel (navigation, social links, theme settings).
-
-- **`astro-icon` usage** -- flag if components use `<Icon>` from `astro-icon`.
-  **Why:** ensure `src/icons/` exists (even if empty) to avoid `Unable to load the "local" icon set!` build errors. Guard `<Icon>` renders on a truthy name in `<template>` blueprints (`{icon && <Icon ... />}`). `astro-icon` is fully compatible with `editableRegions()` and `registerAstroComponent` — register these components normally.
 
 Also flag **image handling patterns** per component: does it use `<Image>`/`<Picture>` from `astro:assets` (optimized, `src/assets/`) or plain `<img>` (static, `public/`)?
 **Why:** classification determines upload path configuration in Phase 2. Images in `src/assets/` must stay there — do not move them to `public/`.
@@ -136,13 +133,3 @@ Note anything that needs special handling in later phases:
   **Why:** if the pattern can't be expressed in standard markdown, it's a snippet candidate. Document each pattern (tag structure, attributes, which values vary between instances) as input for `_snippets` configuration in Phase 2. This applies to `.md` files only — MDX component usage is covered separately above. See [snippets.md § Raw snippets for inline HTML](../../cloudcannon-snippets/snippets.md#raw-snippets-for-inline-html-in-md-files).
 - **Astro version impacts on migration** -- note the Astro version and loader type prominently in the audit.
   **Why:** Astro 4 (legacy `src/content/config.ts`) vs Astro 5+ (new `src/content.config.ts` with `glob()` loader) affects multiple decisions: `slug` is a reserved schema field in Astro 4 (use `permalink` instead), the `editable-regions` integration requires Astro 5+, and `entry.id` includes the file extension in legacy collections (`cv.md`) but not in `glob()` loader collections (`cv`). Astro 5 sites can still use legacy `type: "content"` in `src/content/config.ts` — the `entry.id` behavior depends on the loader type, not just the Astro version.
-
-## 7. Sectioning recommendation
-
-Once the census table and collection inventory are filled in, record:
-
-- Total pages, as [orchestration.md § Sizing](../orchestration.md#sizing) counts them
-- Rows in the census table recommending page-builder or fixed-schema collection (the hardcoded `.astro`→YAML conversions)
-- Distinct collections (existing + proposed in census)
-
-If any 2 of {pages > 30, conversions > 15, collections > 5} are tripped, write `.cloudcannon/migration/plan.md` from [orchestration.md § Sizing](../orchestration.md#sizing) and return. Phase 2 waits for the user's go on the plan.
