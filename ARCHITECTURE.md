@@ -105,7 +105,7 @@ scripts/*.sh                            Automation (audit-astro, audit-hugo)
 SKILL.md                                ENTRY POINT — the two layers, starting point, SSG detection
 setup.md                                The main workflow — nine phases, plus the checklist
 tagging.md                              Phase 3 in full — every data-rosey/-ns/-root authoring rule
-translation-fields.md                   Phase 5d: fields for keys the RCC can't reach, and their merge
+translation-fields.md                   Phase 5d: fields for keys the RCC can't reach
 gotchas.md                              Preventative one-line rules
 troubleshooting.md                      Symptom → cause → fix for builds that translate wrongly
 migrating-from-i18n.md                  Replacing an existing i18n system, before setup
@@ -116,7 +116,6 @@ hugo/native-multilingual.md             Hugo setup A: Hugo languages + i18n tabl
 hugo/hybrid.md                          Hugo setup B: Hugo languages for content, Rosey for UI
 eleventy/overview.md                    Eleventy: tagging, taxonomy scoping, link localization
 scripts/fix-rosey-pages.mjs             Build step: canonical, og:url, alias redirects
-scripts/merge-field-translations.mjs    Build step: merges translation fields into a build-only locale copy
 
 ── cloudcannon-configuration (capability) ────────────────────
 SKILL.md                                ENTRY POINT — the schema gate, invalid keys, symptoms

@@ -166,7 +166,7 @@ Keep `--default-language en` in both modes — it names the source language rega
 What each step does:
 
 1. `rosey generate` — scans built HTML and writes `rosey/base.json` (all keys + original text).
-2. `write-locales` — creates/updates `rosey/locales/{code}.json` (preserving existing translations, removing keys no longer in `base.json`). It also writes the locale manifest to `dist/_rcc/locales.json`, which the RCC reads at runtime.
+2. `write-locales` — creates/updates `rosey/locales/{code}.json` (preserving existing translations, removing keys no longer in `base.json`), and copies in any [translation fields](translation-fields.md). It also writes the locale manifest to `dist/_rcc/locales.json`, which the RCC reads at runtime.
 3. `install-client` — **(RCC layer)** copies the RCC's browser script to `dist/_rcc/client.mjs`, which Phase 5a imports. It must run before the `mv`, so the file is in the tree Rosey copies through.
 4. `mv` — moves the untranslated build aside.
 5. `rosey build` — rebuilds the site with translations injected at `/{locale}/` URLs (and, without `--default-language-at-root`, moves the default language to `/{defaultLang}/` and writes the root redirect). `--exclusions "\.(html?)$"` overrides Rosey's default (`\.(html?|json)$`) so JSON assets like `_rcc/locales.json` and `_cloudcannon/info.json` flow through.
@@ -281,7 +281,7 @@ This is what the RCC's JS API reads to bind inline editors to locale data.
 
 ### 5d. Give keys with no on-page editor translation fields
 
-Head text, attribute-only keys and text the RCC can't reach have no inline editor. Give each one translation fields beside its English counterpart, and merge them during the build: [translation-fields.md](translation-fields.md).
+Head text, attribute-only keys and text the RCC can't reach have no inline editor. Give each one translation fields beside its English counterpart, and emit their values on the keyed element; `write-locales` copies them into the locale files: [translation-fields.md](translation-fields.md).
 
 Don't add a collection for `rosey/locales/`. The RCC reads the locale files through `data_config` (5c), and the raw files make a poor editing interface.
 
@@ -517,7 +517,7 @@ The active-state script skips the editor (`if (!window.inEditorMode)`). See the 
 - [ ] **(RCC layer)** `install-client` runs before the `mv`, unless the framework bundles the RCC (5a)
 - [ ] **(RCC layer)** `data-rcc` boundary set if nav/footer need translation
 - [ ] **(RCC layer)** `cloudcannon.config.yml` has `data_config` entries for each locale (`locales_{code}`)
-- [ ] **(RCC layer)** Keys with no on-page editor have translation fields, merged before `rosey build`; no collection exposes `rosey/locales/`
+- [ ] **(RCC layer)** Keys with no on-page editor have translation fields, and a filled-in one is labelled `_from_field` in the locale file; no collection exposes `rosey/locales/`
 - [ ] **(RCC layer)** An edit made in the Visual Editor survives a reload
 
 ---

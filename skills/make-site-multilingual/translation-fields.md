@@ -72,31 +72,43 @@ const byLocale = Object.fromEntries(
 <title data-rosey="about:page_title" data-rosey-value={JSON.stringify(byLocale)}>{title}</title>
 ```
 
-- **MUST emit the attribute even when every locale is blank, from a component that owns the fields.** It marks the key as field-backed, so the merge clears any value the locale file holds and the English shows.
-- **MUST NOT emit it from a shared building block (a button, an image) unless the caller passes translations.** Otherwise every instance becomes field-backed, and the RCC translations of the rest are dropped.
-- **MUST NOT put a marked element inside an element with its own `data-rosey`.** `rosey generate` reads the HTML before the merge strips the markers, so the outer key's original would include them. The script fails the build on it.
-- **Render markdown and rich text before emitting it,** the same way the component renders the English. Rosey injects the value as written, so raw markdown would reach the page.
-- **Keys come from the markup.** The merge resolves each key from the element and its ancestors as Rosey does, so UUID namespaces and repeated components need no key map.
+- **MUST emit the attribute even when every locale is blank (`{}`), from a component that owns the fields.** It marks the key as field-backed, so clearing a field also clears its old translation and the English shows.
+- **MUST NOT emit it from a shared building block (a button, an image) unless the caller passes translations.** Otherwise every instance becomes field-backed: translations made in the Visual Editor are overwritten, and `prepare-translations` leaves the text out of its task file.
+- **MUST NOT put a marked element inside an element with its own `data-rosey`.** The outer key's original would include the marker, so the build fails.
+- **Emit the finished text.** Add anything the component adds to the English (a site name), and render markdown and rich text the same way. Rosey injects the value as written, so raw markdown would reach the page.
+- **Keys come from the markup.** `write-locales` resolves each key from the element and its ancestors as Rosey does, so UUID namespaces and repeated components need no key map.
 
-## Merge them during the build
+## How the values reach the page
 
-Copy [`scripts/merge-field-translations.mjs`](scripts/merge-field-translations.mjs) into `.cloudcannon/`. Run it inside `rosey:build`, after the `mv`, and point `rosey build` at its output:
+`write-locales` reads the markers from the built pages, copies the values into `rosey/locales/{code}.json`, and removes the markers from the HTML. The [Phase 4 pipeline](setup.md#phase-4-make-the-site-rosey-ready-the-pipeline) already runs it between `rosey generate` and `rosey build`, so fields need no extra build step.
+
+Each entry it writes from a field is labelled `_from_field`:
 
 ```json
-"rosey:merge": "node .cloudcannon/merge-field-translations.mjs --source _untranslated_site --locales rosey/locales --base rosey/base.json --dest .rosey-build-locales",
-"rosey:build": "rm -rf _untranslated_site && mv dist _untranslated_site && npm run rosey:merge && rosey build --source _untranslated_site --locales .rosey-build-locales --dest dist --default-language en --default-language-at-root --exclusions \"\\.(html?)$\""
+{
+  "about:page_title": {
+    "original": "About us",
+    "value": "À propos",
+    "_base_original": "About us",
+    "_from_field": true
+  }
+}
 ```
 
-Add `.rosey-build-locales/` to `.gitignore`.
+| `write-locales` finds                                           | Result                                               |
+| --------------------------------------------------------------- | ---------------------------------------------------- |
+| A filled-in field                                               | The field's value replaces the entry's `value`       |
+| An empty field                                                  | The English shows                                    |
+| An empty field, and a translation that didn't come from a field | The translation stays, with a warning that prints it |
+| Elements sharing a key with different translations              | The last one is used, with a warning                 |
+| A marker it can't match to a key in `base.json`                 | The build fails, naming the page and element         |
 
-The script copies every locale file into `--dest`, sets each marked key's value from its fields, and strips both attributes from the HTML. A blank field deletes the key from the copy, so `rosey build` keeps the page's own text. The files in `rosey/locales/` are never written: the fields are the only source for these keys.
+**Moving existing translations into fields:** add the fields and markers, build, then copy each translation the warning prints into its field. The next build labels those entries `_from_field`.
 
-It fails the build when a marked key is missing from `base.json`, and warns when pages give one key different values.
-
-**MUST copy existing translations into the fields before marking a key.** Once a key is marked, the merge ignores its value in the locale file, so a translation that isn't in a field is lost.
+**Verify:** fill in one field, run `npm run build`, and check that its entry in the locale file has `_from_field` and that the translated page shows the value.
 
 ## Limits
 
-- **MUST use fields only for keys the RCC can't reach.** **Why:** the merge replaces the locale file's value for a marked key, so an RCC edit to the same key is silently discarded.
+- **MUST use fields only for keys the RCC can't reach.** **Why:** each build rewrites a `_from_field` entry from its field, so an edit to the same key in the Visual Editor or the locale file is lost.
 - **There is no out-of-date signal.** When the English changes, nothing flags its translations. Keeping each field beside its English counterpart is the mitigation.
 - **Adding a locale adds a field to every `translations` object,** and to the structure values that hold one.
