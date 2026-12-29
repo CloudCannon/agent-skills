@@ -92,7 +92,7 @@ Symptom-driven version in [troubleshooting.md](troubleshooting.md#a-markdown-fie
 
 ## 3d. Handle shared and global content
 
-Nav and footer sit **outside** `<main>` and so have no `data-rosey-root` ancestor. Use `data-rosey-ns="nav"` / `data-rosey-ns="footer"` for organization — Rosey deduplicates identical keys across pages automatically, so no root is needed. Nav and footer links are usually object arrays in a data file: key each item by its `_uuid` ([3g](#key-data-file-arrays-by-a-stable-id)).
+Nav and footer sit **outside** `<main>` and so have no `data-rosey-root` ancestor. Use `data-rosey-ns="nav"` / `data-rosey-ns="footer"` for organization — Rosey deduplicates identical keys across pages automatically, so no root is needed. The exception is a nav and footer that render the same list: give both the same `data-rosey-root`, so each label is translated once. Nav and footer links are usually object arrays in a data file: key each item by its `_uuid` ([3g](#key-data-file-arrays-by-a-stable-id)).
 
 ### Shared chrome **inside** `<main>` needs its own root
 
@@ -131,9 +131,9 @@ For reusable building-block components that already output `data-prop="title"` f
 
 ### Sanitise dots out of derived keys **(RCC layer)**
 
-**MUST** replace `.` with `_` when deriving a key from `data-prop`. Nested props (`price.prefix`, `table.sections.0.rows.1.cells.2`) otherwise produce dotted keys.
+**MUST NOT** use `.`, `[`, `]` or `\` in a key. When deriving one from `data-prop`, replace `.` with `_`: nested props (`price.prefix`, `table.sections.0.rows.1.cells.2`) otherwise produce dotted keys. Keys made from text use the [content-as-key](#choosing-a-namespace-strategy) expression.
 
-**Why:** the connector saves with `slug: "<key>.value"`, so a dotted key resolves to a nested path that doesn't exist and **the edit is silently dropped**. Rosey's own build-time substitution matches the whole key string, so the translated site renders perfectly and only Visual Editor saves misfire — there is no error and no visible symptom.
+**Why:** the connector saves with `slug: "<key>.value"`, so a key holding one of these characters resolves to a path that doesn't exist and **the edit is silently dropped**. Rosey's own build-time substitution matches the whole key string, so the translated site renders perfectly and only Visual Editor saves misfire — there is no error and no visible symptom.
 
 See `astro/overview.md` for a concrete implementation.
 
@@ -143,15 +143,23 @@ For CMS page-builder pages that use `content_blocks` (or any repeated/looped ite
 
 ### Rule: put rosey attributes _inside_ each item's component, not on the loop element
 
-This is the single most important authoring rule for arrays, and getting it wrong fails silently.
+**MUST:** attributes that tell the editor what an item is go on the wrapper. Anything that comes from the item's data goes inside its component. Getting this wrong fails silently.
 
-`data-rosey` and `data-rosey-ns={item._uuid}` are **build-time markup** — they only get their correct value when the component that emits them actually re-renders. When you put the namespace on the **element that does the looping** (the `.map()` / `{% for %}` wrapper in the parent) and an editor **adds or reorders** an array item in CloudCannon, CloudCannon often creates the new item by **cloning a sibling's DOM node** rather than re-rendering. The cloned item inherits a **stale, duplicated** `data-rosey-ns`, so its key collides with the sibling it was cloned from — silently breaking translation of the new item and stale detection, until the editor is reloaded.
+| Element       | Carries                                                                        |
+| ------------- | ------------------------------------------------------------------------------ |
+| Item wrapper  | `data-editable="array-item"` and `data-component`                              |
+| The component | `data-rosey-ns={_uuid}`, the `data-rosey` keys, and the text and image regions |
 
-The fix: make **each array item its own registered component**, and put the rosey namespace/keys **on that component's own root**, so CloudCannon renders each item directly and every item carries its own live `_uuid`. Put `data-component="<registered-name>"` on the `data-editable="array-item"` element — that single attribute is the whole fix for a uniform sub-array (no `data-component-key`, `data-id-key`, or `<template>` needed). See `astro/overview.md` for the full before/after example.
+A list inside a component follows the same split for its own items. A fixed value, such as `data-rosey-ns="nav"`, can go on any element.
 
-**Precondition: the item renders correctly from its own fields alone.** Editable regions re-render a `data-component` item with only its own data, so props passed down from the parent (`isOpen`, `groupName`, `aspectRatio`) are lost on the first edit. Derive those from the item's own fields. Where that isn't possible, keep the `_uuid` namespace inside the item without `data-component`, and accept that a newly added item shares its sibling's key until the editor reloads.
+**Why:** the editor keeps the wrapper and re-renders only what's inside it. After an item is added or moved, an ID on the wrapper is missing or belongs to another block. With no component on the item, a new item copies the ID of an existing one. Either way, keys collide, and translations and out-of-date flags land on the wrong item.
 
-> Rule of thumb: **if a loop renders items, the `data-rosey`/`data-rosey-ns` attributes belong inside the item's component, never on the parent's loop wrapper.**
+Make **each array item its own registered component**, with `data-component="<registered-name>"` on the wrapper. That single attribute is enough for a uniform sub-array (no `data-component-key`, `data-id-key`, or `<template>` needed). Your SSG's `overview.md` has an example.
+
+**MUST NOT** put `data-editable="array-item"` on the component's own root.
+**Why:** the editor puts the re-rendered component inside that element, so the item appears inside itself and its namespace twice (`…:<uuid>:<uuid>:title`). The built keys are correct, but the RCC's locale view looks up the doubled key and shows the default language.
+
+**Precondition: the item renders correctly from its own fields alone.** Editable regions re-render a `data-component` item with only its own data, so props passed down from the parent (`isOpen`, `groupName`, `aspectRatio`) are lost on the first edit. Derive those from the item's own fields. Where that isn't possible, keep the `_uuid` namespace inside the item without `data-component`, and accept that an added or moved item has the wrong key until the next build.
 
 ### Rule: the namespace goes on the component that renders its own text
 
@@ -169,7 +177,7 @@ Destructure `_uuid` in structural components anyway, so it doesn't leak onto the
 | **Plain strings** (feature bullets, table cells, chip labels) | **Content-as-key** — slugify the string itself | There is nowhere to hang a `_uuid`, and index keys remap on the first insert.                 |
 | Objects, **no CloudCannon**                                   | Type + index, reluctantly                      | Fragile: inserting or reordering shifts every key after the change point.                     |
 
-**Content-as-key** (`data-rosey={text.toLowerCase().replace(/\s+/g, "-")}` → `features:fast-builds`) has one bonus and one trade-off: repeated values share a single translation, but **renaming the source text orphans the key** and mints a fresh untranslated one, rather than flagging the existing translation as stale. `write-locales` cleans up the orphan.
+**Content-as-key** (`data-rosey={text.toLowerCase().replace(/[.\[\]\\\s]+/g, "-")}` → `features:fast-builds`) has one bonus and one trade-off: repeated values share a single translation, but **renaming the source text orphans the key** and mints a fresh untranslated one, rather than flagging the existing translation as stale. `write-locales` cleans up the orphan.
 
 **Type + index is not a degraded option for plain-string arrays — it is wrong.** Insert one string at the top and every subsequent key shifts by one, silently remapping every translation to the wrong string. Reach for it only for object arrays on non-CloudCannon sites, where nothing better exists.
 
@@ -216,18 +224,18 @@ Then use the UUID as the namespace segment (inside the item component — see th
 
 CloudCannon only populates `_uuid` on creation, so existing content needs a seeding pass.
 
-**Why it matters:** an unseeded item silently falls back to an index namespace — or renders `data-rosey-ns="undefined"`, which **collides across every unseeded item on the page**. It builds cleanly and passes a prose "the keys look right" review, then remaps every translation on the first reorder.
+**Why it matters:** an unseeded item renders an empty `data-rosey-ns` or none, so all of them on the page share one key. The site builds cleanly, and every one of them shows the same translation.
 
 - **Edit line-level; never round-trip through a YAML library.** It reflows `>-` block scalars, drops comments, and produces an unreviewable diff.
 - **Insert `_uuid` as the first key of the item:** `- _uuid: …`, then the old first key on the next line at sibling indent. Skip any item that already has a `_uuid`. A sibling inserted after some other key breaks on nested mappings (invalid YAML) and on multi-line plain scalars, where the wrapped text becomes part of the `_uuid` and a key ends up holding prose.
 - **Anchor on the discriminator key** (`_type` / `_component` / `_name` / `_bookshop_name`) where there is one. For items without one (counters, icon lists, image `alt` values), anchor on the item's first key, on `- ` lines only.
 - **Cover structure values and data files** (`src/data/*.json`, `*.structure-value.yml`, inputs files) too.
-  **Why:** without an `id_key`, CloudCannon matches an item to its structure by its exact set of keys. An item whose structure value lacks `_uuid` matches nothing, and loses every configured input: markdown fields fall back to plain text, and the RCC shows them empty and out of date.
+  **Why:** without an `id_key`, an item with a field its structure value lacks matches nothing, and loses every configured input: markdown fields fall back to plain text, and the RCC shows them empty and out of date.
 - **Verify, per file:**
   - Parse the file before and after, remove every `_uuid`, and require the two to be deeply equal.
   - Every seeded item without an `id_key` has a structure value with the same set of keys.
   - All UUIDs are unique.
-  - No rendered page contains `data-rosey-ns="undefined"` or an empty namespace.
+- **Verify the built pages:** every block or list item with its own `_uuid` has a non-empty `data-rosey-ns` inside it. A missing or empty one means the ID wasn't seeded, or the Astro schema doesn't declare `_uuid`. Lists of plain strings are exempt, because their keys come from the text.
 
 For a working example, see the [Rosey Astro Starter](https://github.com/CloudCannon/rosey-astro-starter).
 
@@ -310,7 +318,7 @@ Taxonomy terms come from content frontmatter as slugs, and the visible label is 
 
 **Keep slugs untranslated; translate only the label.** The slug is the URL (`/fr/tags/markdown/`), and the same slug must appear in every locale's content files so a term's pages line up across languages. (Rosey translates URLs separately, via the `*.urls.json` files.) A term whose slug differs per locale produces disconnected taxonomy pages.
 
-**Give each term one shared key**, so a label is translated once for every chip, heading, and listing that shows it — put a `data-rosey-root` on the container and use the slug as the key:
+**Give each term one shared key**, so a label is translated once for every chip, heading, and listing that shows it — put a `data-rosey-root` on the container and use the slug as the key. Build the key with the [content-as-key](#choosing-a-namespace-strategy) expression, so "Node.js" gives `node-js`:
 
 ```html
 <div data-rosey-root="tags">

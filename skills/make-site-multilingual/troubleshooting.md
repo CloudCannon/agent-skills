@@ -8,14 +8,14 @@ Symptom-driven diagnosis for a Rosey/RCC site. Preventative one-line rules live 
 
 | Symptom                                                                                           | Likely cause                                                                                                    | Fix                                                                                                                                                                          |
 | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| URLs like `/en/en/about/`                                                                         | Your own routes/permalinks add the default-language prefix, and `rosey build` adds it again                     | Remove the prefix from your routes — see `SKILL.md` Phase 1 step 5                                                                                                           |
+| URLs like `/en/en/about/`                                                                         | Your own routes/permalinks add the default-language prefix, and `rosey build` adds it again                     | Remove the prefix from your routes — see [setup.md Phase 1](setup.md#phase-1-audit-the-site), step 5                                                                         |
 | Page 2 of a paginated listing has a duplicate, untranslated copy of every key                     | `data-rosey-root` derived from the computed URL, so `/blog/2/` became root `blog-2`                             | Derive from the template's source identity — [tagging.md § 3e](tagging.md#3e-derive-the-root-from-the-templates-source-identity)                                             |
 | Shared chrome produces `blog:pagination:next`, `about:pagination:next`, …                         | `data-rosey-ns` on a shared component inside `<main>`, where `ns` appends to the page root                      | Use `data-rosey-root` instead — [tagging.md § 3d](tagging.md#shared-chrome-inside-main-needs-its-own-root)                                                                   |
 | A block loses its translation when an editor drags it to a different column                       | `data-rosey-ns` on a structural wrapper, so the key encodes where the block sits                                | Remove it — [tagging.md § 3g](tagging.md#rule-the-namespace-goes-on-the-component-that-renders-its-own-text)                                                                 |
-| `data-rosey-ns="undefined"` in the output; several items share one translation                    | Array items with no `_uuid` seeded                                                                              | [Unseeded `_uuid`](#data-rosey-nsundefined-in-the-output)                                                                                                                    |
+| Several blocks show the same translation                                                          | Array items with no `_uuid`, or an Astro schema that strips it                                                  | [Several blocks show the same translation](#several-blocks-show-the-same-translation)                                                                                        |
 | Browser tab and search snippet stay in the default language                                       | Untagged `<head>` text, which Rosey copies verbatim onto generated pages                                        | Tag it — [tagging.md § 3h](tagging.md#head-title-and-meta-description)                                                                                                       |
 | A split-by-directory post's translated title reverted to English                                  | The page was given head keys it must not have                                                                   | [Head keys on split pages](#a-split-by-directory-pages-translated-title-reverted-to-english)                                                                                 |
-| Edits save in the Visual Editor but silently never persist                                        | A dotted `data-rosey` key                                                                                       | [VE saves vanish](#edits-save-in-the-visual-editor-but-never-persist)                                                                                                        |
+| Edits save in the Visual Editor but silently never persist                                        | A `data-rosey` key holding `.`, `[`, `]` or `\`                                                                 | [VE saves vanish](#edits-save-in-the-visual-editor-but-never-persist)                                                                                                        |
 | A markdown region is permanently stale and its bold/links are uneditable                          | Missing or mismatched `data-type`, or a non-rich bound input                                                    | [Markdown staleness](#a-markdown-field-is-permanently-stale-and-its-formatting-is-uneditable)                                                                                |
 | An entry stays out of date over `'` vs `’` (or `--` vs `–`), and resolving it doesn't stick       | The build's markdown renderer curls quotes and dashes; the editor's re-render of the block doesn't              | [Typographic quotes](#an-entry-stays-out-of-date-over-a-curly-quote)                                                                                                         |
 | `base.json` originals contain `<svg`, `<!--bookshop-live-->`, or nested markup                    | `data-rosey` on a wrapper holding more than text                                                                | [Mixed children](#mixed-text--non-text-children--tag-only-the-text)                                                                                                          |
@@ -33,15 +33,13 @@ Symptom-driven diagnosis for a Rosey/RCC site. Preventative one-line rules live 
 | The build succeeded but there is no `/{locale}/` tree at all                                      | Only the SSG command ran. It never produces locale pages — Rosey does, afterwards                               | Run `npm run build`, with Rosey chained onto it, and make it CloudCannon's build command — [setup.md Phase 4](setup.md#phase-4-make-the-site-rosey-ready-the-pipeline)       |
 | **(all-languages-prefixed)** A page has no editable regions at `/about/`                          | `rosey build` relocated the default language to `/{defaultLang}/about/` and left a redirect page at the old URL | Edit `/{defaultLang}/about/`, and prefix the collection's `url` — [setup.md Phase 5e](setup.md#5e-prefix-collection-urls-all-languages-prefixed-mode-only)                   |
 
-## `data-rosey-ns="undefined"` in the output
+## Several blocks show the same translation
 
-**Cause:** array items whose `_uuid` was never seeded. CloudCannon populates `_uuid` only when an item is _created_, so content that predates the input keeps rendering `undefined`.
+**Cause:** their `data-rosey-ns` is empty or missing, so they share one key. Either `_uuid` was never seeded (CloudCannon populates it only when an item is _created_), or the Astro schema doesn't declare `_uuid` and strips it.
 
-**Why it's worse than a cosmetic bug:** `undefined` is not unique. Every unseeded item on the page shares the namespace, so their keys collide and they all receive the same translation.
+**Fix:** run the seeding pass in [tagging.md § Seeding `_uuid` into existing content](tagging.md#seeding-_uuid-into-existing-content-rcc-layer), then rebuild. On Astro, also declare `_uuid` in the content schema.
 
-**Fix:** run the seeding pass in [tagging.md § Seeding `_uuid` into existing content](tagging.md#seeding-_uuid-into-existing-content-rcc-layer), then rebuild and re-run `rosey generate` + `write-locales`.
-
-**Common miss:** the seeding pass anchors on a discriminator key (`_type`/`_component`/`_name`/`_bookshop_name`), so array items that carry text but have no discriminator — counters, icon lists, image `alt` values — are skipped silently and still render `undefined`. Grep the built output for `data-rosey-ns="undefined"` rather than trusting the pass.
+**Common miss:** the seeding pass anchors on a discriminator key (`_type`/`_component`/`_name`/`_bookshop_name`), so array items that carry text but have no discriminator — counters, icon lists, image `alt` values — are skipped silently. Finish with [the check of the built pages](tagging.md#seeding-_uuid-into-existing-content-rcc-layer) rather than trusting the pass.
 
 ## A split-by-directory page's translated title reverted to English
 
@@ -49,11 +47,11 @@ Symptom-driven diagnosis for a Rosey/RCC site. Preventative one-line rules live 
 
 ```
 frontmatter:      Édition en Markdown | Starter
-rosey fr.json:    TRADUCTION | Starter
-built /fr/ page:  TRADUCTION | Starter     ← frontmatter translation is now dead
+rosey fr.json:    Editing in Markdown | Starter
+built /fr/ page:  Editing in Markdown | Starter     ← frontmatter translation is now dead
 ```
 
-With the key _untranslated_ Rosey leaves the existing text alone, so this stays invisible until someone translates that key. Worse, one key used on both `/blog/x/` and `/fr/blog/x/` **silently collapses to a single entry** with one `original` — the default-language one.
+`write-locales` fills a new key with the English text, so the French is replaced on the first build, before anyone translates anything. Rosey leaves the text alone only when the key isn't in the locale file. Worse, one key used on both `/blog/x/` and `/fr/blog/x/` **silently collapses to a single entry** with one `original` — the default-language one.
 
 **Fix:** remove the head keys from split-by-directory post pages and delete the orphaned keys from every locale file. Make head keys opt-in per page, never a layout-wide default ([tagging.md § Which pages need head keys](tagging.md#which-pages-need-head-keys)).
 
@@ -61,11 +59,11 @@ With the key _untranslated_ Rosey leaves the existing text alone, so this stays 
 
 ## Edits save in the Visual Editor but never persist
 
-**Cause:** the `data-rosey` key contains a `.` — usually auto-derived from a nested `data-prop` (`price.prefix`).
+**Cause:** the `data-rosey` key contains `.`, `[`, `]` or `\`. A dot usually comes from a nested `data-prop` (`price.prefix`), or from text used as a key ("Node.js").
 
-**Why:** the connector saves with `slug: "<key>.value"`, so a dotted key resolves to a nested path that doesn't exist and the write is dropped. There is no error. Rosey's build-time substitution matches the whole key string, so the **translated site still renders correctly** — only saving is broken.
+**Why:** the connector saves with `slug: "<key>.value"`, so the key resolves to a path that doesn't exist and the write is dropped. There is no error. Rosey's build-time substitution matches the whole key string, so the **translated site still renders correctly** — only saving is broken.
 
-**Fix:** sanitise `.` to `_` in the key derivation ([tagging.md § 3f](tagging.md#sanitise-dots-out-of-derived-keys-rcc-layer)), rebuild, and re-run `rosey generate` + `write-locales`. Old dotted keys are orphaned and cleaned up automatically.
+**Fix:** correct the key ([tagging.md § 3f](tagging.md#sanitise-dots-out-of-derived-keys-rcc-layer)). Before the next `write-locales`, copy the translations from the old keys to the new ones ([tagging.md § Key data-file arrays by a stable ID](tagging.md#key-data-file-arrays-by-a-stable-id), last item), because it deletes the old keys and their translations. Then rebuild.
 
 **Common miss:** `data-rosey-attrs` (the comma-separated form) also emits dotted keys legitimately. If you see one, check whether it came from there before hunting for a derivation bug — and switch that element to `data-rosey-attrs-explicit`, which the skill requires.
 
@@ -115,7 +113,7 @@ With the key _untranslated_ Rosey leaves the existing text alone, so this stays 
 
 With the keys absent, `write-locales` reseeds `value` from the now-clean `original` (text only). Those entries show as untranslated afterward — expected, since the old values were never real translations.
 
-**Common miss:** this works _because_ keys survive the tag move. If keys were content-hashed, the move would mint new keys and orphan the old ones — a different cleanup (see `SKILL.md` Appendix B's remap).
+**Common miss:** this works _because_ keys survive the tag move. If keys were content-hashed, the move would mint new keys and orphan the old ones — a different cleanup (see [rcc-v1-to-v2-upgrade.md § B8](rcc-v1-to-v2-upgrade.md#b8-remap-translation-keys)).
 
 ## Split-by-directory pages derive the wrong Rosey root
 
@@ -127,12 +125,12 @@ With the keys absent, `write-locales` reseeds `value` from the now-clean `origin
 
 `rosey build` prefixes root-relative `<a href>` values on every page in a locale directory, generated or SSG-built ([setup.md Phase 4](setup.md#what-rosey-build-rewrites-and-what-it-doesnt)). A link that still points at the default language is one Rosey skips:
 
-| Cause                                                              | Fix                                                                                                    |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| An absolute URL to your own site (`https://example.com/about/`)    | Emit root-relative links (`/about/`). On Hugo, `.RelPermalink` / `relURL`, not `.Permalink` / `absURL` |
-| The link has `data-rosey-ignore`                                   | Remove it — it belongs only on locale-picker links                                                     |
-| The URL isn't an `<a href>` (a JS-built link, a `data-` attribute) | Prefix it in the template, skipping paths with a file extension and default-language pages             |
-| You're looking at the SSG's dev server or a build without Rosey    | Run `npm run build`. Rosey does the rewriting, so there is nothing to see before it                    |
+| Cause                                                              | Fix                                                                                                                                          |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| An absolute URL to your own site (`https://example.com/about/`)    | Emit root-relative links (`/about/`). On Hugo, `.RelPermalink` / `relURL`, not `.Permalink` / `absURL`                                       |
+| The link has `data-rosey-ignore`                                   | Remove it, unless the link is meant to go to the default language ("Read this in English"). Otherwise it belongs only on locale-picker links |
+| The URL isn't an `<a href>` (a JS-built link, a `data-` attribute) | Prefix it in the template, skipping paths with a file extension and default-language pages                                                   |
+| You're looking at the SSG's dev server or a build without Rosey    | Run `npm run build`. Rosey does the rewriting, so there is nothing to see before it                                                          |
 
 `/fr/feed.xml` 404ing means something prefixed an extensioned path: those files are emitted once, at the root. Rosey leaves them alone, so the prefix came from a template.
 

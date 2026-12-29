@@ -33,7 +33,7 @@ For CMS page-builder pages using `content_blocks` (or any looped array — testi
 
 ### Why the loop wrapper fails
 
-`data-rosey-ns={item._uuid}` is **build-time markup** — it only re-evaluates when the component that emits it re-renders. When an editor **adds or reorders** an array item in CloudCannon, CloudCannon frequently creates the new item by **cloning a sibling's DOM node** rather than re-rendering. If the namespace lives on the loop wrapper, the clone inherits a **stale, duplicated** `data-rosey-ns`: its key collides with the sibling it was cloned from, silently breaking translation of the new item and stale detection until the editor reloads.
+The editor keeps the wrapper and re-renders only the component inside it. After an item is added or moved, a `data-rosey-ns` on the wrapper is missing or belongs to another block ([§3g](../tagging.md#rule-put-rosey-attributes-_inside_-each-items-component-not-on-the-loop-element)).
 
 ### The fix: each array item is its own registered component
 
@@ -69,17 +69,16 @@ The same principle applies to a top-level `content_blocks` loop, where each bloc
 <!-- key: index:3f43d721-...:heading -->
 ```
 
-This requires a `_uuid` input in `cloudcannon.config.yml` and `_uuid:` in every structure value — see [§3g](../tagging.md#stable-namespace-values-uuids-cloudcannon-sites-rcc-layer). Existing content files need a **seeding pass**, including structure defaults and `src/data/*.json` — follow the procedure in [§3g](../tagging.md#seeding-_uuid-into-existing-content-rcc-layer) rather than hand-editing, and grep the built output for `data-rosey-ns="undefined"` afterwards. For a working example, see the [Rosey Astro Starter](https://github.com/CloudCannon/rosey-astro-starter) (`Page.astro` and `cloudcannon.config.yml`).
+This requires a `_uuid` input in `cloudcannon.config.yml` and `_uuid:` in every structure value — see [§3g](../tagging.md#stable-namespace-values-uuids-cloudcannon-sites-rcc-layer). Existing content files need a **seeding pass**, including structure defaults and `src/data/*.json` — follow the procedure in [§3g](../tagging.md#seeding-_uuid-into-existing-content-rcc-layer) rather than hand-editing, and finish with its check of the built pages. For a working example, see the [Rosey Astro Starter](https://github.com/CloudCannon/rosey-astro-starter) (`Page.astro` and `cloudcannon.config.yml`).
 
 **MUST declare `_uuid` in the content schema** of every block and every namespaced item: `_uuid: z.string().nullish()`.
-**Why:** `z.object` strips undeclared keys, and Astro omits an attribute whose value is `undefined`. Every block loses its namespace and they collide, while a search for `data-rosey-ns="undefined"` finds nothing. Check instead that every block and item root carries a non-empty `data-rosey-ns`.
+**Why:** `z.object` strips undeclared keys, and Astro omits an attribute whose value is `undefined`. Every block loses its namespace and they collide.
 
-**MUST NOT put `data-rosey-ns` on an item root that also carries `data-prop-*`.** Put it on the first element inside the root.
-**Why:** editable regions re-render such an item one level deep, so the namespace appears twice in the editor (`…:<uuid>:<uuid>:title`). The built keys are correct, but the RCC's locale view looks up the doubled key and shows the default language.
+**Keep the item wrapper and the component's root as separate elements.** Don't pass `data-editable="array-item"` to the component as a prop ([§3g](../tagging.md#rule-put-rosey-attributes-_inside_-each-items-component-not-on-the-loop-element)).
 
 **Structural wrappers get no namespace.** A grid cell, column, slide, or tab panel that only positions its children MUST NOT carry `data-rosey-ns` — destructure `_uuid` so it doesn't reach the DOM, but don't use it. Otherwise dragging a block between columns re-keys every string inside it ([§3g](../tagging.md#rule-the-namespace-goes-on-the-component-that-renders-its-own-text)).
 
-**Fallback (non-CloudCannon):** if `instance_value` isn't available, use `data-rosey-ns={`${block._type}-${i}`}` — but this is fragile, reordering shifts keys, and you lose the clone-safety above.
+**Fallback (non-CloudCannon):** if `instance_value` isn't available, use `data-rosey-ns={`${block._type}-${i}`}` — but this is fragile, because reordering shifts keys.
 
 ## Auto-Derive `data-rosey` from `data-prop`
 
@@ -135,7 +134,7 @@ And the CloudCannon input bound to that field must resolve to `markdown` or `htm
 
 ## RTL Language Support
 
-When implementing RTL support (Phase 7 of the main skill) in Astro, add the `dir` detection script at the top of `<head>` in your root layout (e.g. `Layout.astro`):
+When implementing RTL support ([Phase 7](../setup.md#phase-7-rtl-language-support-if-applicable)) in Astro, add the `dir` detection script at the top of `<head>` in your root layout (e.g. `Layout.astro`):
 
 ```astro
 <html lang="en">
@@ -168,7 +167,7 @@ Inside an `is:inline` script, use the `/_rcc/client.mjs` form and keep `install-
 
 ## Split-by-Directory for Body Content
 
-When implementing split-by-directory (Phase 8 of the main skill) in Astro:
+When implementing split-by-directory ([Phase 8](../setup.md#phase-8-split-by-directory-for-body-content-optional)) in Astro:
 
 - Define content collections for each locale in `content.config.ts` with the same schema as the English collection.
 - Use a dynamic `[locale]` route: `src/pages/[locale]/blog/[...slug].astro`, with `getStaticPaths` iterating locale codes and fetching from the matching collection.
@@ -178,7 +177,7 @@ When implementing split-by-directory (Phase 8 of the main skill) in Astro:
 - Give every page that shows split content a `[locale]` route too: blog listings, tag pages, and a catch-all `src/pages/[locale]/[...slug].astro` for page-builder pages with a "latest posts" block (Phase 8 step 12).
 - Pass `--pager-segment ""` to the fix script: `paginate()` emits `/blog/2/`, with no segment before the number.
 - Use snake_case collection names (`blog_fr`, `blog_de`) — consistent with `data_config` keys like `locales_fr`.
-- **All-languages-prefixed mode:** these per-locale collections are **the one exception** to the "never prefix your own routes" rule (Phase 1 step 5) — because the SSG, not Rosey, generates them. So the default language also needs its own prefixed route (`/en/blog/...`) and a matching collection URL (Phase 5e): include the default locale in `getStaticPaths` and give its collection an `/en/` `url`. **Ordinary routes must still not be prefixed** — `about.astro` stays at `/about/` and `rosey build` relocates it.
+- **All-languages-prefixed mode:** build default-language posts at `/blog/...`, like any other route, and let `rosey build` move them to `/en/blog/...`. `getStaticPaths` in the `[locale]` route covers only the other languages. The default collection's `url` still gets the `/en/` prefix ([Phase 5e](../setup.md#5e-prefix-collection-urls-all-languages-prefixed-mode-only)).
 
 ### Per-locale queries
 
@@ -294,7 +293,7 @@ Pages with no `seo` frontmatter fall back to a site-wide description, so several
 
 ## Visitor-Facing Locale Picker
 
-When implementing the locale picker (Phase 9 of the main skill) in Astro:
+When implementing the locale picker ([Phase 9](../setup.md#phase-9-visitor-facing-locale-picker-optional)) in Astro:
 
 ```astro
 ---
@@ -453,19 +452,19 @@ Astro's `fallback: { fr: "es" }` swaps whole pages to another locale when a page
 
 - **Key separator change (`.` → `:`).** Keep it consistent across the extraction script, `data-rosey` attributes, and locale files. Automate it.
 - **`Astro.currentLocale` silently disappears.** After removing the `i18n` config it returns `undefined` rather than throwing — conditionals fall through to the else branch. Audit all usages first.
-- **`prefixDefaultLocale: true` changes URLs.** Default pages move from `/en/about/` to `/about/` — set up redirects from `/en/*` if there are inbound links.
+- **`prefixDefaultLocale: true` means the default language is already under `/en/`.** Choose all languages prefixed, which keeps `/en/about/` ([Phase 1 step 5](../setup.md#phase-1-audit-the-site)). With the default at the root, those pages move to `/about/` and need redirects from `/en/*`.
 - **Content collections with `[locale]` routes** convert to the split-by-directory pattern (separate collection per locale, explicit locale routes).
 - **Route translation (`routes` in `ui.ts`).** Rosey handles URL translation via `*.urls.json` files — see the Rosey docs.
 
 ## Gotchas
 
 - **`Astro.url.pathname` is only safe where one route means one URL.** Paginated and taxonomy routes MUST pass an explicit `roseyRoot`, or page 2 duplicates every key.
-- **Array items: rosey attributes go inside the item component, not the loop wrapper.** Otherwise CloudCannon's clone-on-add/reorder produces a stale, duplicated `data-rosey-ns`. Give each item its own registered component with `data-component` on the `data-editable="array-item"`.
+- **Array items: rosey attributes go inside the item component, not the loop wrapper.** The editor re-renders only what's inside the wrapper, so an ID on it is missing or belongs to another block after an add or move. Give each item its own registered component with `data-component` on the `data-editable="array-item"`.
 - **Structural wrappers get no `data-rosey-ns`.** A grid cell or column that only positions children re-keys everything inside it when a block is dragged between wrappers.
 - **Derived keys must have `.` replaced with `_`.** Route it through one helper; a dotted key silently drops Visual Editor saves while the translated site looks correct.
 - **A markdown region needs both a matching `data-type` and a rich bound input** — either alone leaves it permanently stale and uneditable. A field passed through a `<slot>` can't have a correct `data-type` at all.
 - **Rosey-root alignment for locale pages.** Pass a `roseyRoot` prop that strips the locale prefix; locale route files pass the English-equivalent path.
-- **Split-by-directory pages must localize their own hrefs** — skip extensioned paths, and don't prefix on the default language.
+- **Keep internal links root-relative (`/about/`), on split-by-directory pages too.** `rosey build` adds the locale prefix. Prefix a link yourself only when Rosey can't reach it, such as one built in JavaScript.
 - **Name the collection in every query.** `getCollection(collectionFor(locale))`, not a bare default-language collection filtered later — that's how RSS feeds and "recent posts" quietly serve English on `/fr/`.
 - **snake_case collection names** (`blog_fr`, `blog_de`) — consistent with CloudCannon conventions.
 - **RTL `dir` script needs `is:inline`.** Without it Astro defers the script as a module and RTL pages flash LTR.

@@ -196,7 +196,7 @@ Each term page gets its own root from `.Path`, so `categories/marketing:title` i
 ```go-html-template
 <div data-rosey-root="tag-labels">
   {{ range .Params.tags }}
-    <a href="{{ print ("tags/" | relURL) (urlize .) "/" }}" data-rosey="{{ urlize . }}">{{ humanize . }}</a>
+    <a href="{{ print ("tags/" | relURL) (urlize .) "/" }}" data-rosey="{{ replace (urlize .) "." "_" }}">{{ humanize . }}</a>
   {{ end }}
 </div>
 ```

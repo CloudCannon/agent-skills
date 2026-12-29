@@ -40,7 +40,7 @@ Changes: drop `tag` (no more auto-tagger); replace `generate` with `write-locale
 
 > **Preserve the existing URL layout.** Match `--default-language-at-root` to whatever the v1 build used — the v1 example above keeps it, so the default language stays at root. Only drop the flag if the user deliberately wants to switch to all-languages-prefixed (Phase 1 step 5), which moves the default language to `/{defaultLang}/*`, adds a root redirect, and requires prefixing every collection `url` (Phase 5e) — a URL change that breaks inbound links, so confirm it first.
 
-> **First migration build only:** add `--keep-unused` to `write-locales` so old translated keys survive long enough to remap (B7). Remove it once remapping is done — otherwise `write-locales` deletes keys not in `base.json` and destroys the old translations before you can copy them.
+> **First migration build only:** add `--keep-unused` to `write-locales` so old translated keys survive long enough to remap ([B8](#b8-remap-translation-keys)). Remove it once remapping is done — otherwise `write-locales` deletes keys not in `base.json` and destroys the old translations before you can copy them.
 
 ## B3. Update CloudCannon config
 
@@ -60,16 +60,17 @@ Usually the biggest change. Replace each call site:
 <h1 data-rosey="heading">{heading.text}</h1>
 
 <a data-rosey={generateRoseyId(link.text)}>{link.text}</a>
-<a data-rosey={link.text.toLowerCase().replace(/\s+/g, "-")}>{link.text}</a>
+<!-- inside the link item's own component -->
+<a data-rosey-ns={link._uuid}><span data-rosey="label">{link.text}</span></a>
 
 <span data-rosey={generateRoseyId(tag)}>{tag}</span>
-<span data-rosey={tag}>{tag}</span>
+<span data-rosey={tag.toLowerCase().replace(/[.\[\]\\\s]+/g, "-")}>{tag}</span>
 
 <div data-rosey-ns="rcc-markdown" data-rosey-tagger set:html={content} />
 <div data-rosey="markdown" set:html={content} />
 ```
 
-For arrays/blocks, follow the **[§3g rule](tagging.md#3g-namespacing-arrays-and-page-builder-blocks)** — put the key/namespace inside each item's component, not on the loop wrapper. Delete every `import { generateRoseyId } from "rosey-cloudcannon-connector/utils"`.
+For arrays/blocks, follow the **[§3g rule](tagging.md#3g-namespacing-arrays-and-page-builder-blocks)** — put the key/namespace inside each item's component, not on the loop wrapper. Key links by a stable ID ([§3g](tagging.md#key-data-file-arrays-by-a-stable-id)): a key made from the link's text loses its translation when the English changes. Delete every `import { generateRoseyId } from "rosey-cloudcannon-connector/utils"`.
 
 ## B6. Fix locale picker links
 
@@ -83,31 +84,13 @@ Delete `rosey/rcc.yaml`, `rosey/translations/`, `rosey/smartling-translations/`,
 
 ## B8. Remap translation keys
 
-Because keys changed from content-derived to static, old translations are now orphaned. After the first v2 build (run with `write-locales --keep-unused`, which populates `_base_original` on new keys):
+The old translations are saved under the old keys. Copy them to the new ones with the RCC's [`remap-locale-keys.mjs`](https://github.com/CloudCannon/rcc/blob/main/scripts/remap-locale-keys.mjs), which matches old and new keys by their source text:
 
-```javascript
-const locale = JSON.parse(readFileSync(localePath, "utf-8"));
-
-// Build lookup: original text -> value (prefer entries that have a translation)
-const byOriginal = new Map();
-for (const [key, entry] of Object.entries(locale)) {
-  const orig = (entry.original || "").trim();
-  if (!orig) continue;
-  const existing = byOriginal.get(orig);
-  if (!existing || (!existing.value && entry.value))
-    byOriginal.set(orig, { key, value: entry.value });
-}
-// Fill empty values from matching originals
-for (const [, entry] of Object.entries(locale)) {
-  if (!entry.value && byOriginal.has(entry.original?.trim()))
-    entry.value = byOriginal.get(entry.original.trim()).value;
-}
-// Remove orphaned keys (no _base_original = not in current base.json)
-for (const key of Object.keys(locale))
-  if (locale[key]._base_original === undefined) delete locale[key];
-```
-
-Then remove `--keep-unused` from `rosey:locales` so future builds clean up stale keys normally.
+1. Copy the script into the site's `scripts` folder.
+2. Build with `write-locales --keep-unused` ([B2](#b2-update-the-dependency-and-move-the-pipeline)), so the locale files hold both the old and the new keys.
+3. Run `node scripts/remap-locale-keys.mjs --dry-run` to preview it, then run it without the flag.
+4. Check that the translations are on the new keys in each locale file.
+5. Remove `--keep-unused` from `rosey:locales` and build again. The script deletes nothing: this build removes the old keys.
 
 ## B9. Verify
 
@@ -125,7 +108,6 @@ Then push to CloudCannon, confirm the locale-switcher FAB appears, switch locale
 - **`--keep-unused` is required for the first build.** Otherwise `write-locales` deletes the old keys before you can remap them.
 - **`data-rosey-tagger` removal is a trade-off.** v1 tagged individual elements inside rendered markdown; v2 wraps the block in one `data-rosey`. For large bodies, prefer split-by-directory (Phase 8).
 - **Nav/footer `data-rosey-ns`.** The v1 starter uses `data-rosey-ns="common"`; preserve that namespace when replacing `generateRoseyId`, or keys collide across pages.
-- **`_base_original` distinguishes live from orphaned keys** — every key in `base.json` gets it after `write-locales`, making cleanup scriptable.
 - **`*.urls.json` are native Rosey, not RCC** — don't delete them; v2 has no UI for URL translations, so edit them manually.
 - **`write-locales` auto-detection and `.urls.json`.** Older builds could mis-detect `fr-FR.urls` as a locale and warn "Missing data_config". Fixed in v2 by filtering `*.urls.json`; on older builds pass `--locales` explicitly.
 

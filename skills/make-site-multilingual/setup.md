@@ -20,16 +20,18 @@ Before touching code, understand what needs to be translated.
 
 4. **Confirm the target locales** with the user (e.g., `fr,de,es`) and the default/source language (usually `en`). **Every locale with a locale file is published**, translated or not: an untranslated locale ships default-language text marked `lang="de"`, with `hreflang` and sitemap entries. To hold one back until it's translated, leave it out of `--locales` (and so out of `rosey/locales/`) for now.
 
-5. **Decide the URL structure — ask the user, don't assume.** Rosey can serve the default language either at the site root or under its own locale prefix. This is the `--default-language-at-root` flag on `rosey build`, and the choice changes URLs, redirects, the locale picker, and CloudCannon collection paths — so settle it before wiring anything up.
+5. **Decide the URL structure: keep what the live site does.** If its default language is already under `/en/`, choose all languages prefixed. Otherwise ask, and use the root if the user has no preference. Rosey can serve the default language either at the site root or under its own locale prefix. This is the `--default-language-at-root` flag on `rosey build`, and the choice changes URLs, redirects, the locale picker, and CloudCannon collection paths — so settle it before wiring anything up.
 
    | Mode                       | `rosey build` flag                       | Default-language URLs             | Root `/`                                                                    | Other locales |
    | -------------------------- | ---------------------------------------- | --------------------------------- | --------------------------------------------------------------------------- | ------------- |
    | **Default at root**        | `--default-language-at-root` **present** | `/about/`, `/blog/my-post/`       | The default-language home page                                              | `/fr/about/`  |
    | **All languages prefixed** | flag **omitted**                         | `/en/about/`, `/en/blog/my-post/` | A generated **redirect page** that sends visitors to their preferred locale | `/fr/about/`  |
-   - **Default at root** keeps existing URLs stable — good for an established site (no SEO churn, no broken inbound links) — and needs no change to CloudCannon collection `url`s. This is the historical default of this skill.
+   - **Default at root** keeps existing URLs stable — good for an established site (no SEO churn, no broken inbound links) — and needs no change to CloudCannon collection `url`s.
    - **All languages prefixed** treats every language equally: the default language lives under `/{defaultLang}/*` just like the others, and `/` becomes a locale-detecting redirect served at `index.html`. Cleaner symmetry, but **every existing default-language URL moves under the prefix** — so set up redirects for inbound links, and **every visitor-facing collection `url` in `cloudcannon.config.yml` must gain the `/{defaultLang}/` prefix** (e.g. `/[slug]/` → `/en/[slug]/`; see Phase 5e).
 
-   **MUST NOT add the default-language prefix in your own routes or permalinks.** In all-languages-prefixed mode the SSG still builds the default language at the **root**; `rosey build` is what relocates it to `/{defaultLang}/` and leaves a redirect behind. Prefix it yourself and you get `/en/en/about/`. The only SSG routes that legitimately carry a locale prefix are per-locale split-by-directory collections (Phase 8).
+   **MUST NOT add the default-language prefix in your own routes or permalinks,** in either mode. The SSG always builds the default language at the **root**. With all languages prefixed, `rosey build` relocates it to `/{defaultLang}/` and leaves a redirect behind. Prefix it yourself and you get `/en/en/about/`. The only SSG routes that carry a locale prefix are split-by-directory routes for the **other** languages (Phase 8). Content files can stay in per-language folders (`en/blog/` or `blog/en/`), as long as the folder doesn't reach the URL.
+
+   **If the site builds its own redirect at `/`,** remove it and build the default-language home page there. With all languages prefixed, Rosey generates the redirect, or uses the site's own page through `rosey build --redirect-page`.
 
    Record the choice. It feeds the `rosey:build` script (Phase 4), the CloudCannon collection URLs (Phase 5e), verification (Phase 6), and the locale picker (Phase 9). The rest of this skill uses **`{defaultLang}`** to mean the actual default-language code (e.g. `en`) wherever the prefix appears.
 
@@ -169,7 +171,7 @@ What each step does:
 4. `mv` — moves the untranslated build aside.
 5. `rosey build` — rebuilds the site with translations injected at `/{locale}/` URLs (and, without `--default-language-at-root`, moves the default language to `/{defaultLang}/` and writes the root redirect). `--exclusions "\.(html?)$"` overrides Rosey's default (`\.(html?|json)$`) so JSON assets like `_rcc/locales.json` and `_cloudcannon/info.json` flow through.
 
-> `write-locales` also accepts `--keep-unused` to preserve locale keys no longer in `base.json`. Not needed for greenfield setup — it's used during migration (Appendix A/B) to remap old translations before cleanup.
+> `write-locales` also accepts `--keep-unused` to preserve locale keys no longer in `base.json`. Not needed for greenfield setup — it's used to remap old translations before cleanup, when [migrating from another i18n system](migrating-from-i18n.md) or [upgrading from RCC v1](rcc-v1-to-v2-upgrade.md).
 
 ### What `rosey build` rewrites, and what it doesn't
 
@@ -319,24 +321,28 @@ collections_config:
 **MUST verify on a translated page, not `/`.** Almost every multilingual bug renders correctly in the default language, because Rosey doesn't inject translations there — a polluted key, a stale namespace, a duplicated pagination root and a dropped Visual Editor save all look perfect at `/`. See [troubleshooting.md](troubleshooting.md).
 
 1. **Build with `npm run build`.** It runs the full pipeline, so you test what CloudCannon runs.
-2. **Build a second time** and confirm it still succeeds, and that a changed string reaches its `/{locale}/` page. This catches an output folder that isn't emptied (Phase 4).
+2. **Build a second time**, then check that `_untranslated_site/` has no locale copy of a page that only Rosey translates, such as `fr/about/index.html`. If it does, the output folder isn't being emptied (Phase 4).
 3. **Run the 6a assertions against `rosey/base.json`.**
 4. **Verify locale files** (`rosey/locales/fr.json`) — keys match `base.json`; `original`/`value` populated.
-5. **Open a translated page.** Not just the directory listing — read `dist/{locale}/index.html` and one deep page (a post, a paginated listing page 2), and confirm: the text is translated, no icon or SVG markup appears twice, code samples still show their `<` and `>` ([Rosey entity bug](troubleshooting.md#code-samples-break-on-locale-pages)), internal links point inside the locale, the canonical (if any) is the locale URL, and there is no `/{defaultLang}/{defaultLang}/` anywhere in the output. Confirm `dist/_rcc/locales.json` exists and parses, and **(RCC layer)** that `dist/_rcc/client.mjs` exists, unless the framework bundles the RCC (5a). **In all-languages-prefixed mode**, also confirm the default language lives at `dist/{defaultLang}/` and the root `dist/index.html` is the generated redirect, not the home page.
-6. **(RCC layer)** Push to CloudCannon, open a page in the Visual Editor, confirm the locale-switcher FAB appears, switch locale, make an edit, **reload and confirm the edit survived** — a save that silently doesn't persist is the [dotted-key failure](troubleshooting.md#edits-save-in-the-visual-editor-but-never-persist).
+5. **Open a translated page.** Not just the directory listing — read `dist/{locale}/index.html` and one deep page (a post, a paginated listing page 2), and confirm: the text is translated, no icon or SVG markup appears twice, code samples still show their `<` and `>` ([Rosey entity bug](troubleshooting.md#code-samples-break-on-locale-pages)), the canonical (if any) is the locale URL, and there is no `/{defaultLang}/{defaultLang}/` anywhere in the output. Confirm `dist/_rcc/locales.json` exists and parses, and **(RCC layer)** that `dist/_rcc/client.mjs` exists, unless the framework bundles the RCC (5a). **In all-languages-prefixed mode**, also confirm the default language lives at `dist/{defaultLang}/` and the root `dist/index.html` is the generated redirect, not the home page.
+6. **Scan the links on every `/{locale}/` page once.** Each internal link starts with `/{locale}/` and leads to a page that exists in the build. Skip the language picker and links to files.
+   - Check full URLs to the site's own domain too (`https://example.com/about/`). Rosey doesn't translate them, so write them as `/about/`.
+   - Only the language picker's links should have `data-rosey-ignore`. On any other link, it keeps French visitors going to the English page, so remove it, unless the link is meant to go there ("Read this in English").
+   - If a link is broken in the default language too, tell the user. It isn't a translation problem.
+7. **(RCC layer)** Push to CloudCannon, open a page in the Visual Editor, confirm the locale-switcher FAB appears, switch locale, make an edit, **reload and confirm the edit survived** — a save that silently doesn't persist is the [dotted-key failure](troubleshooting.md#edits-save-in-the-visual-editor-but-never-persist).
 
 ### 6a. Assertions on `rosey/base.json`
 
 Each maps to a specific failure that builds cleanly.
 
-| Assert                                                                                  | Catches                                                                                                                                      |
-| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| No key contains `.`                                                                     | The §3f dotted-key Visual Editor save failure. Sound because §3h requires `data-rosey-attrs-explicit`, the only other source of dotted keys. |
-| Every UUID segment corresponds to a `_uuid` present in content                          | Unseeded or stale namespaces. Note that **nesting legitimately produces two UUID segments in one key**, so don't assert one-per-key.         |
-| No key contains `undefined`; no namespace segment is empty                              | Unseeded `_uuid` — and `undefined` collides across every unseeded item.                                                                      |
-| No key is rooted at a split-by-directory page (`blog/my-post:…`)                        | A component inside a translated body carrying `data-rosey` (Phase 8 step 8); `rosey build` would overwrite the translation.                  |
-| No `original` value contains `<svg`, `<!--`, or a nested component's markup             | Mixed-children pollution, before it reaches translators.                                                                                     |
-| `JSON.parse(dist/_rcc/locales.json).locales` is a non-empty array of the expected codes | A wrong `--exclusions` yielding a file that exists upstream but is missing or empty in `dist`. Existence alone is insufficient.              |
+| Assert                                                                                  | Catches                                                                                                                                                                |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No key contains `.`, `[`, `]` or `\`                                                    | The §3f Visual Editor save failure. Sound because §3h requires `data-rosey-attrs-explicit`, the only other source of dotted keys.                                      |
+| Every UUID segment corresponds to a `_uuid` present in content                          | Unseeded or stale namespaces. Note that **nesting legitimately produces two UUID segments in one key**, so don't assert one-per-key.                                   |
+| No key contains `undefined`; no namespace segment is empty                              | Some unseeded `_uuid`s (`about::title`). It misses IDs left out completely, so also [check the built pages](tagging.md#seeding-_uuid-into-existing-content-rcc-layer). |
+| No key is rooted at a split-by-directory page (`blog/my-post:…`)                        | A component inside a translated body carrying `data-rosey` (Phase 8 step 8); `rosey build` would overwrite the translation.                                            |
+| No `original` value contains `<svg`, `<!--`, or a nested component's markup             | Mixed-children pollution, before it reaches translators.                                                                                                               |
+| `JSON.parse(dist/_rcc/locales.json).locales` is a non-empty array of the expected codes | A wrong `--exclusions` yielding a file that exists upstream but is missing or empty in `dist`. Existence alone is insufficient.                                        |
 
 ### 6b. Commit `rosey/base.json` as the baseline
 
@@ -489,8 +495,9 @@ The active-state script skips the editor (`if (!window.inEditorMode)`). See the 
 - [ ] Pages that stay in the default language add no keys to `base.json`
 - [ ] Paginated listings share one root — page 2 has no duplicate keys
 - [ ] Reusable sections / array items use `data-rosey-ns` for namespacing — **placed inside each item's component**, not on the loop element and not on a structural wrapper
-- [ ] No `data-rosey-ns="undefined"` and no empty namespace segment in the output
-- [ ] No `data-rosey` key contains a `.`
+- [ ] Every block and list item with a `_uuid` has a non-empty `data-rosey-ns` inside it ([§3g](tagging.md#seeding-_uuid-into-existing-content-rcc-layer))
+- [ ] No `data-rosey` key contains `.`, `[`, `]` or `\`
+- [ ] Links on `/{locale}/` pages stay in the locale and lead to pages that exist (Phase 6 step 6)
 - [ ] Every markdown region has a matching `data-type` **and** a rich bound input **(RCC layer)**
 - [ ] Root `<html>` tag has `lang="{defaultLanguage}"` set (e.g. `<html lang="en">`)
 - [ ] `<title>` **and** meta description tagged (§3h) on pages Rosey generates copies of — and **not** on split-by-directory pages whose head comes from translated frontmatter

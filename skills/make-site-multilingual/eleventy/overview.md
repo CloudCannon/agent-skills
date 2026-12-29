@@ -44,21 +44,32 @@ Two things this buys beyond pagination safety:
 
 ## Content-Block Namespacing — keep rosey attributes inside the block, not the loop
 
-> This implements the core rule from [§3g](../tagging.md#3g-namespacing-arrays-and-page-builder-blocks) of the main skill. The `data-rosey-ns` / `data-rosey` attributes belong on the block partial (the thing rendered per item), not left dangling on the parent's `{% for %}` wrapper, so that CloudCannon's clone-on-add/reorder can't produce a stale, duplicated namespace.
+> This implements the core rule from [§3g](../tagging.md#3g-namespacing-arrays-and-page-builder-blocks): editor attributes go on the item wrapper, and the `data-rosey-ns` and `data-rosey` attributes go inside the block's include.
 
-For sites using `content_blocks`, the shared page template loops the blocks; use each block's `_uuid` (from CloudCannon's `instance_value: UUID`) as the namespace segment:
+For sites using `content_blocks`, the shared page template loops the blocks:
 
 ```liquid
 {% for block in content_blocks %}
-  <div data-rosey-ns="{{ block._uuid }}">
-    {% include block._type %}
+  <div data-editable="array-item" data-id="{{ block._type }}" data-component="{{ block._type }}">
+    {% includeWith block._type, block %}
   </div>
 {% endfor %}
 ```
 
-This requires a `_uuid` input in `cloudcannon.config.yml` and `_uuid:` in every structure value — see [§3g](../tagging.md#stable-namespace-values-uuids-cloudcannon-sites-rcc-layer). One change covers all blocks across all pages. The `data-rosey` leaf keys themselves live inside each included block partial.
+Each block's include uses its own `_uuid` (from CloudCannon's `instance_value: UUID`) as the namespace segment:
 
-**Fallback (non-CloudCannon):** block name + index — fragile, reordering shifts keys:
+```liquid
+<!-- the block's include -->
+<section data-rosey-ns="{{ _uuid }}">
+  <h2 data-editable="text" data-prop="title" data-rosey="title">{{ title }}</h2>
+</section>
+```
+
+For the array container around the loop, see [Page builder blocks in Eleventy](../../cloudcannon-visual-editing/eleventy/visual-editing-reference.md#page-builder-blocks-in-eleventy). This requires a `_uuid` input in `cloudcannon.config.yml` and `_uuid:` in every structure value — see [§3g](../tagging.md#stable-namespace-values-uuids-cloudcannon-sites-rcc-layer).
+
+**Nunjucks blocks can't re-render in the editor.** After adding or moving blocks, build the site before translating them.
+
+**Fallback (non-CloudCannon):** block name + index, on the loop, because a block doesn't know its index. It's fragile: reordering shifts keys.
 
 ```liquid
 {% assign block_ns = block._type | append: "-" | append: forloop.index0 %}
@@ -69,14 +80,19 @@ This requires a `_uuid` input in `cloudcannon.config.yml` and `_uuid:` in every 
 
 > **Skip this if the site doesn't use Bookshop.** Most Eleventy sites don't — the patterns above work with any component system.
 
-For Bookshop sites, the shared `page.eleventy.liquid` template renders blocks via `{% bookshop %}`. The same UUID namespacing applies:
+For Bookshop sites, the shared `page.eleventy.liquid` template renders blocks via `{% bookshop %}`. The namespace goes on the component's root element here too:
 
 ```liquid
 {% for block in content_blocks %}
-  <div data-rosey-ns="{{ block._uuid }}">
-    {% bookshop "{{block._bookshop_name}}" bind: block %}
-  </div>
+  {% bookshop "{{block._bookshop_name}}" bind: block %}
 {% endfor %}
+```
+
+```liquid
+<!-- the component's template -->
+<section data-rosey-ns="{{ _uuid }}">
+  <h2 data-rosey="title">{{ title }}</h2>
+</section>
 ```
 
 Fallback for Bookshop sites without `instance_value`:
@@ -167,12 +183,12 @@ When implementing split-by-directory (Phase 8) in Eleventy:
 
   **Why:** a translated title gives `/fr/blog/edition-en-markdown/` while the picker, `hreflang`, and tag links all point at `/fr/blog/markdown-editing/`. It also breaks `translate-site`'s pairing of source to locale copy, which matches on filename. The stock CloudCannon Eleventy starter uses `title | slugify` — change it.
 
-- `localePrefix` MUST return `""` for the default locale. Eleventy builds the default language at the root and `rosey build` relocates it; emitting `/en` here gives `/en/en/` (Phase 1 step 5).
+- `localePrefix` MUST return `""` for the default locale. Eleventy builds the default language at the root and `rosey build` relocates it; emitting `/en` here gives `/en/en/` (Phase 1 step 5). When the default language's files sit in their own folder (`en/blog/`), Eleventy puts that folder in the URL, so set a `permalink` that leaves it out.
 - Suppress `data-rosey` on frontmatter-driven fields by conditionally omitting the attribute when `locale` is set — including in the `<head>` partial, via a `rosey_seo: false` in the directory data.
 
 ## Visitor-Facing Locale Picker
 
-When implementing the locale picker (Phase 9 of the main skill) in Eleventy, use `page.url | split: "/"` to parse the path and detect the current locale. The first meaningful segment is at index 1 (`path_segments[1]`) since index 0 is empty from the leading `/`. The URL construction logic (parse path, detect locale prefix, strip/prepend) is the same as the main skill — adapt using Liquid filters. Honor the Phase 1 step 5 mode: with all-languages-prefixed (no `--default-language-at-root`), treat the default language code as a locale segment too and prefix its link (`/en{basePath}`), since its pages live under `/en/`, not `/`.
+When implementing the locale picker ([Phase 9](../setup.md#phase-9-visitor-facing-locale-picker-optional)) in Eleventy, use `page.url | split: "/"` to parse the path and detect the current locale. The first meaningful segment is at index 1 (`path_segments[1]`) since index 0 is empty from the leading `/`. The URL construction logic (parse path, detect locale prefix, strip/prepend) is the same as in Phase 9 — adapt using Liquid filters. Honor the Phase 1 step 5 mode: with all-languages-prefixed (no `--default-language-at-root`), treat the default language code as a locale segment too and prefix its link (`/en{basePath}`), since its pages live under `/en/`, not `/`.
 
 Mark the `<nav>` with `data-locale-picker`, add the Phase 9 CSS rule that hides it in the Visual Editor, and highlight the active locale outside the editor:
 
@@ -196,7 +212,7 @@ Mark the `<nav>` with `data-locale-picker`, add the Phase 9 CSS rule that hides 
 - **`collections[tag]` is project-global.** Eleventy's automatic tag collections have no directory scoping, so they mix locales silently. Precompute per-`(tag, locale)` collections instead.
 - **`pagination.href.next` crosses locale boundaries** when paginating a precomputed multi-locale collection at `size: 1`. Carry prev/next on your own collection entries.
 - **Locale-picker path parsing.** `page.url | split: "/"`; the first meaningful segment is index 1.
-- **Block namespacing lives on the block, not the loop.** Put `data-rosey-ns="{{ block._uuid }}"` on the per-block wrapper/partial so it re-renders per item; don't rely on a shared parent element that CloudCannon can clone.
+- **Block namespacing lives inside the block, not on the loop.** Put `data-rosey-ns="{{ _uuid }}"` on the root element of the block's include. The editor re-renders only what's inside the item wrapper, so an ID on the wrapper is missing or belongs to another block after an add or move.
 
 ### Bookshop (skip if site does not use Bookshop)
 

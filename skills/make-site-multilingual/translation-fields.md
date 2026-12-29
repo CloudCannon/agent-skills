@@ -41,7 +41,7 @@ seo:
 **A translation field mirrors its source input:** the same type and options. A textarea gets a textarea; a markdown field gets a markdown field with the same toolbar.
 
 **MUST** add the `translations` object to the structure value and to every existing item when the field sits on an array item.
-**Why:** without an `id_key`, CloudCannon matches an item to its structure by its exact set of keys. An item missing the new object no longer matches, and loses every configured input.
+**Why:** every item has every field in its structure value, or the Visual Editor gets `undefined` ([structures.md § Field completeness rule](../cloudcannon-configuration/structures.md#field-completeness-rule-rule-1)).
 
 ## Note a blank only where it surprises
 
