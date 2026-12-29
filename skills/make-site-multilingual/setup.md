@@ -426,7 +426,7 @@ For pages with large body content (blog posts, articles, docs), a single Rosey k
 9. **(RCC layer)** Add CloudCannon collections for each locale (`blog_fr`, `blog_de`) with `url: /{locale}/blog/[full_slug]/`.
 10. **Create a locale config utility** — one file mapping locale codes to collection names, date locale strings, and display labels.
 11. **(RCC layer) Hide the locale switcher on these pages** — see below.
-12. **Give every page that shows split content a locale route.** Listing pages, a home page's "latest posts" block and cards that feature an article show split content. On a page Rosey generates, no locale is in scope, so they show the default language. Build these pages per locale in the SSG, passing `locale` to each block's query; Rosey still translates the rest of their keys. **(RCC layer)** On each locale route, set `data-rcc-exclude` to every locale except the page's own. On the default-language page, the RCC's locale view shows the cards in the default language: leave them visible and without `data-rosey`, and say so in the collection's description and the block's input comment.
+12. **Give every page that shows split content a locale route.** Listing pages, a home page's "latest posts" block and cards that feature an article show split content. On a page Rosey generates, no locale is in scope, so they show the default language. Build these pages per locale in the SSG, passing `locale` to each block's query; Rosey still translates the rest of their keys. **(RCC layer)** On each locale route, set `data-rcc-exclude` to every locale except the page's own. On the default-language page, the RCC's locale view shows the cards in the default language: leave them visible and without `data-rosey`, and say so in an [editor-only note](#add-an-editor-only-note-above-split-content-rcc-layer), the collection's description and the block's input comment.
 
 #### Hide the locale switcher on split-by-directory pages **(RCC layer)**
 
@@ -445,6 +445,35 @@ Build the list from the locale config rather than hardcoding it, so adding a lan
 **A content-editor default doesn't protect you.** Setting `_enabled_editors` to prefer the content editor only changes which editor opens first; editors can still switch to the Visual Editor and hit this. The exclusion is the actual fix.
 
 Note the difference from **`data-rcc-ignore`**, which opts a _single_ `data-rosey` element out of switching (§3c). `data-rcc-exclude` works per page, on the boundary, and takes locale codes.
+
+#### Add an editor-only note above split content **(RCC layer)**
+
+On the default-language page, put a note above the cards that says where their translations are edited. Without it, an editor who switches locale sees cards still in the default language, with no way to edit them.
+
+The RCC sets `data-rcc-locale-active` on `<html>` while a translation is showing, and only in the Visual Editor. Use it to show the note:
+
+```html
+<p class="editor-note" data-pagefind-ignore>
+  These posts are translated in their own collections, such as Blog (Français).
+</p>
+```
+
+```css
+.editor-note {
+  display: none;
+}
+
+html[data-rcc-locale-active] .editor-note {
+  display: block;
+}
+```
+
+- **Name the collections as editors see them** in CloudCannon's sidebar.
+- **Give the note no `data-rosey`.** It isn't site content.
+- **Leave it out of locale routes,** where the cards are already translated.
+- **Keep it out of the search index.** Visitors never see the note, but its text is in the page's HTML. `data-pagefind-ignore` does this for Pagefind.
+
+The attribute's value is the locale code, so `html[data-rcc-locale-active="fr"]` shows a note for one language.
 
 The locale collection files themselves get translated with the [**`translate-site`**](../translate-site/SKILL.md) skill (its content-collections workflow). **Read the SSG-specific file** for routing, collection setup, and suppression details.
 
