@@ -46,9 +46,6 @@ For dynamic pages, derive the value at build time — see [3e](#3e-derive-the-ro
 
 This produces keys like `index:hero:title` and `index:hero:description`.
 
-**(RCC layer) MUST** put `data-rosey-root` and `data-rosey-ns` on an ancestor of the keyed element, never on the element itself.
-**Why:** Rosey applies an element's own root and namespace to its key, but the RCC resolves a key from the element's parent upward. On the same element, the two disagree: the editor shows another key's text, marked out of date.
-
 ## 3c. Add `data-rosey` to translatable elements
 
 Tag every element containing user-visible text:

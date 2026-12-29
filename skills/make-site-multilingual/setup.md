@@ -491,7 +491,6 @@ The active-state script skips the editor (`if (!window.inEditorMode)`). See the 
 - [ ] **(all-languages-prefixed)** Collection `url`s prefixed with `/{defaultLang}/`; root redirect page verified
 - [ ] All user-visible text elements have `data-rosey` attributes
 - [ ] Each page/route has a `data-rosey-root` derived from the template's source identity, not the computed URL
-- [ ] No element carries `data-rosey` together with its own `data-rosey-root` or `data-rosey-ns`
 - [ ] Pages that stay in the default language add no keys to `base.json`
 - [ ] Paginated listings share one root — page 2 has no duplicate keys
 - [ ] Reusable sections / array items use `data-rosey-ns` for namespacing — **placed inside each item's component**, not on the loop element and not on a structural wrapper
