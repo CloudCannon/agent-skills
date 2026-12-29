@@ -267,7 +267,7 @@ troubleshooting.md                      Symptom → cause → fix
 SKILL.md                                ENTRY POINT — which part applies
 locale-files.md                         Part 1 — rosey/locales/{code}.json (most sites)
 content-directories.md                  Part 2 — per-locale content directories
-scripts/*.mjs                           prepare/merge for locale files and content
+scripts/*.mjs                           prepare/merge for per-locale content
 
 ── brainstorming (operation) ─────────────────────────────────
 SKILL.md                                Single file — design dialogue, then hand off

@@ -42,17 +42,17 @@ This skill is written for AI coding agents, but the process works with any AI to
 | **SKILL.md** (this file)                         | Which part applies, and why the file format suits AI translation                    |
 | [locale-files.md](locale-files.md)               | **Part 1, most sites need only this** — `rosey/locales/{code}.json`                 |
 | [content-directories.md](content-directories.md) | **Part 2** — per-locale content directories, only if the site is split-by-directory |
-| [scripts/README.md](scripts/README.md)           | The prepare/merge scripts both parts drive                                          |
+| [scripts/README.md](scripts/README.md)           | The prepare/merge scripts for Part 2                                                |
 
 ## Why Rosey files are ideal for AI
 
-Rosey locale files are flat JSON with a predictable three-field structure per entry. That gives an agent three properties that make translation efficient and safe:
+Rosey locale files are flat JSON with a predictable structure per entry. That gives an agent three properties that make translation efficient and safe:
 
 1. **Incremental** — new entries from `write-locales` have `value` set to the source original. Comparing `value` to `original` instantly identifies what's untranslated; already-translated entries are left untouched. No diffing, no external state, no tracking database.
 2. **Deterministic / idempotent** — running the same pass twice produces the same output. No re-translation of existing work, reviewable `git diff`.
 3. **Context-rich** — keys encode where text appears (`nav:about`, `index:hero:title`, `blog:recent-posts`), which disambiguates short strings ("More", "Back", "Home") without a screenshot.
 
-The data format _is_ the state management: read a JSON file, find entries where `value === original`, translate them, write the file. The one exception is an entry deliberately left the same as its original (a brand name); `merge-translation.mjs` records those in `rosey/translate-site-keep.json` so they aren't offered again.
+The data format _is_ the state management: read a JSON file, find entries where `value === original`, translate them, write the file. The one exception is an entry deliberately left the same as its original (a brand name); `_kept_original` marks it in the locale file so it isn't offered again.
 
 ## Learnings and Gotchas
 
