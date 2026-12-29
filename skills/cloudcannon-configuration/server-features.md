@@ -2,6 +2,8 @@
 
 Read when the live site needs a server: auth, accounts, checkout, pages rendered on demand, or API routes the browser calls. The CloudCannon build exists for editing, whether or not CloudCannon hosts the live site. CloudCannon hosting is static only, so a site that needs a server keeps its live site on a host that runs one, and CloudCannon builds the same repository as a static site for editors.
 
+**A server that exists only for the outgoing CMS's draft preview** (an adapter or `output: "server"` enabled only in preview mode) doesn't mean the live site needs one. Remove it with the CMS; the Visual Editor replaces the preview.
+
 These rules apply to every SSG. Examples use Astro's names; the SSG's `configuration.md` has its own mechanism:
 
 | The site uses | Mechanism                                                                                                                      |

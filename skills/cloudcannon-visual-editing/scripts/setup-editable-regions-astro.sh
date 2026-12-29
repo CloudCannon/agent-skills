@@ -25,7 +25,24 @@ fi
 REGISTER_FILE="$REGISTER_DIR/registerComponents.ts"
 
 # --- Detect package manager ---
-if [ -f "pnpm-lock.yaml" ]; then
+# Stop on a manager this script doesn't handle, rather than writing a second lockfile with npm.
+declared=$(grep -o '"packageManager"[[:space:]]*:[[:space:]]*"[a-z]*' package.json 2>/dev/null | sed 's/.*"//' || true)
+case "$declared" in
+  ""|npm|pnpm|yarn|bun) ;;
+  *)
+    echo "ERROR: package.json declares packageManager \"$declared\". Install $PACKAGE with it, then add the integration by hand."
+    exit 1
+    ;;
+esac
+
+if [ -f "bun.lock" ] || [ -f "bun.lockb" ] || [ "$declared" = "bun" ]; then
+  if ! command -v bun >/dev/null 2>&1; then
+    echo "ERROR: this site uses Bun, which isn't installed here. Run: npx bun@<the site's version> add $PACKAGE"
+    exit 1
+  fi
+  PKG_MGR="bun"
+  INSTALL_CMD="bun add"
+elif [ -f "pnpm-lock.yaml" ]; then
   PKG_MGR="pnpm"
   INSTALL_CMD="pnpm add"
 elif [ -f "yarn.lock" ]; then
@@ -83,8 +100,13 @@ import editableRegions from \"$PACKAGE/astro-integration\";
 ' "$CONFIG"
       fi
       echo "Added editableRegions() to integrations array"
+    elif grep -q "defineConfig({" "$CONFIG"; then
+      sed -i '' '/defineConfig({/a\
+  integrations: [editableRegions()],
+' "$CONFIG"
+      echo "Added integrations: [editableRegions()] to $CONFIG"
     else
-      echo "WARNING: No integrations array found in $CONFIG. Add manually:"
+      echo "WARNING: No integrations array or defineConfig({ found in $CONFIG. Add manually:"
       echo "  integrations: [editableRegions()]"
     fi
   fi

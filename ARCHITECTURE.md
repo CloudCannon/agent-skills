@@ -65,6 +65,7 @@ handoff.md                              Closing with the user — testing bounda
 audit.md                                Phase 1 shared rules — classifying static pages
 page-building.md                        Phase 2/4 shared rules — pages collection, page builder, blocks
 content.md                              Phase 3 shared rules — front matter, styled HTML, block extraction
+headless-cms.md                         Phases 1–3 when content comes from a headless CMS
 build.md                                Phase 5 shared rules — build verification, build command
 cc-friendly-conventions.md              Shared-UI treatment table
 astro/overview.md                       ENTRY POINT for Astro — phase links
@@ -104,6 +105,7 @@ scripts/*.sh                            Automation (audit-astro, audit-hugo)
 SKILL.md                                ENTRY POINT — the two layers, starting point, SSG detection
 setup.md                                The main workflow — nine phases, plus the checklist
 tagging.md                              Phase 3 in full — every data-rosey/-ns/-root authoring rule
+translation-fields.md                   Phase 5d: fields for keys the RCC can't reach, and their merge
 gotchas.md                              Preventative one-line rules
 troubleshooting.md                      Symptom → cause → fix for builds that translate wrongly
 migrating-from-i18n.md                  Replacing an existing i18n system, before setup
@@ -113,7 +115,8 @@ hugo/overview.md                        Hugo: choosing a setup (A/B/C), shared r
 hugo/native-multilingual.md             Hugo setup A: Hugo languages + i18n tables, no Rosey
 hugo/hybrid.md                          Hugo setup B: Hugo languages for content, Rosey for UI
 eleventy/overview.md                    Eleventy: tagging, taxonomy scoping, link localization
-scripts/fix-rosey-pages.mjs             Postbuild: canonical, og:url, alias redirects
+scripts/fix-rosey-pages.mjs             Build step: canonical, og:url, alias redirects
+scripts/merge-field-translations.mjs    Build step: merges translation fields into a build-only locale copy
 
 ── cloudcannon-configuration (capability) ────────────────────
 SKILL.md                                ENTRY POINT — the schema gate, invalid keys, symptoms

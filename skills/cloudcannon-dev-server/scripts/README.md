@@ -31,7 +31,8 @@ exist, and prints what it watches at startup.
 
 **MUST pass every directory a person edits, and none the build writes to.** Read them from the
 site: its content, data and template directories, and any its SSG config moves elsewhere. Leave
-out static-asset directories such as `public/` unless you've checked the build never writes there.
+out static-asset directories such as `public/` unless you've checked the build never writes there,
+and `rosey/` on a multilingual site, which every build updates.
 
 **Why:** a build that writes back into the source tree — `cp -r dist/pagefind public/`, a generator
 writing into `src/` — retriggers a watcher pointed at its target, forever. Watching only what a

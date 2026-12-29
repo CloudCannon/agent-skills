@@ -58,7 +58,7 @@ export function getEntry(collection: string, slug: string): Entry {
 }
 ```
 
-Render the body with the site's Markdown renderer. A bare key parses to `null`, so components guard on the value — see [../content.md § Null values in YAML](../content.md#null-values-in-yaml).
+Render the body with the site's Markdown renderer. A bare key parses to `null`, so components must handle it — see [../content.md § Null values in YAML](../content.md#null-values-in-yaml).
 
 ## `[slug]` routes
 

@@ -62,12 +62,12 @@ Registration placement follows [the base rule](../visual-editing-reference.md#wh
 )}
 ```
 
-## Guarding optional fields in Astro
+## Empty and missing fields in Astro
 
-The [base guard rule](../visual-editing-reference.md#guard-optional-fields) in Astro form:
+The [base rule](../visual-editing-reference.md#empty-and-missing-fields) in Astro form, rendering the region even when `subtitle` is `null`:
 
 ```astro
-{subtitle && <p set:html={subtitle} data-editable="text" data-prop="subtitle" />}
+<p class:list={["subtitle", !subtitle && "is-empty"]} set:html={subtitle} data-editable="text" data-prop="subtitle" />
 ```
 
 **Falsy numbers render as text.** `{rating && <Stars/>}` with `rating: 0` prints a literal `0` into the page — unlike `null`, `undefined` and `false`, which render as nothing. Use `{rating > 0 ? <Stars/> : null}`. Base rule: [structures.md § Guarding empty objects and arrays](../../cloudcannon-configuration/structures.md#guarding-empty-objects-and-arrays-in-components).
@@ -78,6 +78,8 @@ The [base guard rule](../visual-editing-reference.md#guard-optional-fields) in A
 {(typeof callToAction === 'string' ? callToAction : (callToAction?.text || callToAction?.icon)) && ...}
 {(Array.isArray(actions) ? actions.length > 0 : actions) && ...}
 ```
+
+These guards suit buttons, and parts with no region. When the structured branch holds other text or an array container, render it empty and hide it with CSS — see [Empty and missing fields](../visual-editing-reference.md#empty-and-missing-fields).
 
 ## Text editing in Astro
 
@@ -522,6 +524,8 @@ registerAstroComponent("call-to-action", CallToAction);
 
 `getCollection` / `getEntry` work inside registered components because `astro:content` is shimmed by the integration, so self-contained components that fetch their own data work correctly in the visual editor — you don't need to pass fetched data as props. `import.meta.glob` also resolves eagerly at build time and works fine.
 
+**The shim returns raw front matter.** Entries skip the Zod schema in the editor: dates are strings, and defaults and transforms don't apply. A `.getTime()` on a schema-coerced date throws on re-render. Grep registered components and the helpers they call for methods of coerced types (`getTime`, `toISOString`, `toLocaleDateString`), and wrap the value first (`new Date(entry.data.date)`).
+
 ### Non-Astro framework components
 
 React, Preact, Vue and Svelte components re-render inside registered Astro components once their renderer is imported in `registerComponents.ts`:
@@ -568,9 +572,12 @@ An editing fallback is a display-only `.astro` component that visually resembles
 ---
 const { enable, text, link_text, link_url } = Astro.props;
 ---
-{enable && text && (
+{enable && (
   <div class="announcement-banner">
-    <p>{text} {link_text && link_url && <a href={link_url}>{link_text}</a>}</p>
+    <p>
+      <span class:list={[!text && "is-empty"]} data-editable="text" data-prop="text">{text}</span>
+      <a class:list={[!link_text && "is-empty"]} href={link_url || "/"} data-editable="text" data-prop="link_text">{link_text}</a>
+    </p>
   </div>
 )}
 ```
@@ -598,7 +605,8 @@ registerAstroComponent("announcement", AnnouncementDisplay);
 
 - **Components in a framework with no renderer** (Solid, say) — these throw runtime errors in editable regions, even nested inside supported wrappers.
 - **Components with complex DOM management** (Swiper carousels and similar) — their JS conflicts with editable region DOM manipulation.
-- **Server-only APIs** — `getImage` from `astro:assets`, or `fetch` to external APIs at render time. Guard with `ENV_CLIENT` for a simplified client-side path that skips optimization.
+- **`getImage` from `astro:assets`** — the editor's shim skips optimization and returns `src` as passed, so an imported image comes back as an `ImageMetadata` object and renders as `[object Object]`. Branch on `ENV_CLIENT` and use the import's `.src` in the editor.
+- **`fetch` to external APIs at render time** — guard with `ENV_CLIENT` for a client-side path that skips it.
 - **React, Vue and Svelte islands** that fetch, submit forms, or load third-party scripts — gate with `window.inEditorMode` → [../visual-editing-reference.md § React, Vue and Svelte components](../visual-editing-reference.md#react-vue-and-svelte-components).
 
 ### Astro-specific caveats on component regions

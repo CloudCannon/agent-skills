@@ -89,9 +89,31 @@ Components that fetch, submit forms, or load third-party scripts need an editor-
 | Bracket-index a path (`columns[0].heading`)                                            | Never resolves — the region silently doesn't mount                                               | [Data-prop paths](#data-prop-paths--pick-one)                                                     |
 | Use absolute indexed paths on editables inside an `array-item`                         | Path bypasses the item's scope, so edits no longer follow the item when it moves                 | [Arrays inside data files](#arrays-inside-data-files)                                             |
 
-## Guard optional fields
+## Empty and missing fields
 
-Every `data-editable` element must be conditionally rendered when its field can be null/undefined — CloudCannon inspects the resolved value at region initialization. Guards belong in the component that renders the element, including shared sub-components. See [structures.md § field completeness](../cloudcannon-configuration/structures.md) for the upstream fix.
+**Render a text region even when its value is empty.** Text regions accept `null` and stay editable, so editors can click the empty element and type. A guard removes the element the moment the value clears: an editor who clears a heading and pauses loses it, and has to refill it from the sidebar. Hide empty elements on the live site with CSS, and give them a height in the editor:
+
+```css
+body:not(.cms-editor-active) .eyebrow.is-empty {
+  display: none;
+}
+
+.cms-editor-active .eyebrow.is-empty {
+  min-height: 1lh;
+}
+```
+
+Set the class from the value. Templates usually leave whitespace inside the element, so `:empty` doesn't match. Hide the element's wrapper too if it carries spacing.
+
+**Remove an element that still shows when it's empty.** A button, badge or pill keeps its background, border or padding with no text in it, so editors would see something the live site doesn't have. Render it only when its text has a value. Editors bring it back from the sidebar.
+
+To decide, picture the element with no text: if nothing is visible, keep it. If a shape is left, remove it.
+
+For buttons editors add and remove often, use an array, so they can do it on the page.
+
+**Guard any other text region only where its key can be missing.** A missing key reaches the region as `undefined`, which errors ([editable-regions.md § Value types per region](editable-regions.md#value-types-per-region)). Prefer making the key present with an empty default in the structure value ([structures.md § Field completeness rule](../cloudcannon-configuration/structures.md#field-completeness-rule-rule-1)). Guard where that isn't possible, such as a shared component whose data lacks the field on some pages. Guards belong in the component that renders the element, including shared sub-components.
+
+Images and components that throw on an empty value still need a guard; see [Content-sourced objects and arrays are never falsy](#content-sourced-objects-and-arrays-are-never-falsy).
 
 ### Shared sub-component editables inside page builders
 
@@ -101,7 +123,7 @@ When a shared component renders title/subtitle/tagline for many widgets, adding 
 
 ### Content-sourced objects and arrays are never falsy
 
-Content YAML objects with all-null inner fields and empty arrays are truthy in JavaScript. Guard on meaningful inner fields (`image?.src &&`) and array length (`actions?.length > 0 &&`).
+Content YAML objects with all-null inner fields and empty arrays are truthy in JavaScript. Test meaningful inner fields (`image?.src`) and array length (`actions?.length`). Array containers still render when the list is empty — see [Array editing](#array-editing).
 
 **MUST** guard every image render with `image?.src &&`, not `image &&`, including in components that already have a default. **Why:** on re-render the Visual Editor passes empty image objects (`{ src: null, alt: null }`) through intact, even where the build path stripped or defaulted them, and image components throw on the missing `src`/`alt`. Build-only checks never exercise this path.
 
@@ -222,7 +244,7 @@ Array items get CRUD controls (reorder, add, delete) automatically. Without a re
 **Why:** the editor pairs the nth `array-item` with the nth entry, so a filtered, sorted or sliced list sends edits, moves and deletes to the wrong entry. In the editor the region renders one item per entry regardless, so a filtered list shows every entry there, and hand-set item indexes are overwritten.
 
 - **Hide** an entry that shouldn't show with CSS (a class or the `hidden` attribute), rather than filtering it out.
-- **Guard** empty content inside each item, never the item itself.
+- **Render** an item even when its fields are empty, and treat the fields inside it as in [Empty and missing fields](#empty-and-missing-fields).
 - **Move** a separator or other element rendered between items into the item, and let the parent place it (`li + li::before`, or hide the first item's copy).
 - **Bind by index** only as a last resort, when filtering is essential, as on a list with filters, sorting or pagination that visitors use: no array region, and each item's fields bound by its original index (`@data[footer].sections.3.title`). With no array region there are no on-page add, remove and reorder controls; editors use the sidebar for those. Computed fields re-render only when a registered component wraps the whole list, bound to the whole array. This applies to a frontmatter or data-file array; a listing of collection entries binds each card with [`@file`](#listing-page-editables-with-file) instead.
 
@@ -261,6 +283,16 @@ Array items get CRUD controls (reorder, add, delete) automatically. Without a re
 ```css
 .cms-editor-active [data-editable="array"][hidden] {
   display: block;
+}
+```
+
+Use the container's own `display` (`grid`, `flex`), not `block`. **On Tailwind v4**, write the rule inside `@layer base` with `!important`: preflight sets `display: none !important` on `[hidden]` in that layer, and a layered `!important` beats any unlayered rule.
+
+```css
+@layer base {
+  .cms-editor-active [data-editable="array"][hidden] {
+    display: grid !important;
+  }
 }
 ```
 
@@ -601,14 +633,14 @@ not one field holding `"<span class='text-center'>Star us on <a class='underline
 
 When a component renders a section title or button text from props, register the component and wrap it with `<editable-component>` so `data-prop` paths inside resolve relative to the component's data scope. Use `data-editable="text"` on the heading and `<editable-text>` on the button label.
 
-**Button/link render gates.** A multi-field `&&` chain produces visible empty editable regions when only some fields are filled, or when a string is whitespace-only. Gate on the single user-visible field, trim whitespace, and fall the URL back to a safe default — so a missing URL never suppresses the region, and a whitespace-only label never renders an empty one:
+**Buttons.** Render a button only when its label has text, because an empty one still shows its shape ([Empty and missing fields](#empty-and-missing-fields)). Test the trimmed label alone, not the label and URL together, and fall the URL back to a safe default, so a missing URL never hides the button:
 
 ```html
 <!-- render only when the trimmed label is non-empty; href falls back to "/" -->
-<a href="/" data-editable="text" data-prop="cta.label">Contact us</a>
+<a href="/" class="button" data-editable="text" data-prop="cta.label">Contact us</a>
 ```
 
-In template terms: gate on `cta.label?.trim()` alone, not on `cta.label && cta.url`, and pass `cta.url || "/"` as the href.
+In template terms: test `cta.label?.trim()`, not `cta.label && cta.url`, and pass `cta.url || "/"` as the href. A plain text link has no shape of its own, so it renders empty like other text.
 
 ## Third-party component fields
 

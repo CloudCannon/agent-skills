@@ -77,7 +77,7 @@ Today only `cloudcannon-visual-editing` has framework directories, because `@clo
 
 **Why:** a guessed convention works on the SSG it was written for and fails silently on the rest, and every new SSG adds another case to the list. The agent can see the site; the script can't.
 
-**MUST NOT:** tell the agent to edit a script in `<skills-dir>` to fit a site. That directory is shared by every site and replaced on update. Site-specific values go in the site: as arguments in a file the site commits (the postbuild), or in a site-owned file the script reads (`translate-site-skip-fields.json`).
+**MUST NOT:** tell the agent to edit a script in `<skills-dir>` to fit a site. That directory is shared by every site and replaced on update. Site-specific values go in the site: as arguments in a file the site commits (`package.json`), or in a site-owned file the script reads (`translate-site-skip-fields.json`).
 
 A script for one SSG only (`audit-astro.sh`) may use that SSG's conventions. Name it after the SSG and say so wherever the skill lists its scripts.
 

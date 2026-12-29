@@ -376,7 +376,7 @@ The rest of the input config (`allow_create`, `value_key`, `preview`) stays the 
 
 A structure value carries its own input configuration — see [inputs.md § Where `_inputs` live](inputs.md#where-_inputs-live).
 
-To avoid repeating the definition, put it in an input configuration file once and pull it into each structure value with `_inputs_from_glob`. The file must end in `.cloudcannon.inputs.yml`:
+To avoid repeating the definition, put it in an input configuration file once and pull it into each structure value with `_inputs_from_glob`. The file must end in `.cloudcannon.inputs.yml`. The same pattern suits any nested object several blocks share, such as a button, a heading or an image with its alt text:
 
 ```yaml
 # .cloudcannon/inputs/icon.cloudcannon.inputs.yml

@@ -12,6 +12,7 @@ Which docs to read, in which phase, and when to skip them. The phases themselves
 2. `migrate-to-cloudcannon/<ssg>/overview.md` → phase summary
 3. `migrate-to-cloudcannon/<ssg>/audit.md` → full audit procedure
 4. `migrate-to-cloudcannon/audit.md` → when classifying static pages
+5. `migrate-to-cloudcannon/headless-cms.md` → if content comes from a headless CMS; also read in Phases 2 and 3
 
 ### Phase 2: Configuration
 

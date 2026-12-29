@@ -21,6 +21,7 @@ Snippets let editors insert and edit complex markup (components, shortcodes, emb
 ## When not to use
 
 - **The component should be a page-builder block, not inline content** — editors pick blocks from a structure, not from the rich text toolbar. See [`cloudcannon-configuration`](../cloudcannon-configuration/SKILL.md) and the migration skill's page-building guide.
+- **Content inside a component** — a page-builder block's cards, buttons or callouts are fields or nested structures rendering sub-components, not snippets in a markdown field. Snippets are for components inside long-form body content, where moving them into front matter and blocks would make editing worse. See [page-building.md § Structured content inside a block](../migrate-to-cloudcannon/page-building.md#structured-content-inside-a-block).
 - **Making an existing rendered element editable in place** — that is [`cloudcannon-visual-editing`](../cloudcannon-visual-editing/SKILL.md). Snippets insert new markup; editable regions edit markup already on the page.
 - **Plain markdown content with no components or inline HTML** — no snippet configuration is needed
 

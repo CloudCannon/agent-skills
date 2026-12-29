@@ -115,7 +115,7 @@ Every field from a block's structure `value` appears in the content file, even i
 2. Look up the structure definition (`cloudcannon.config.yml` under `_structures.content_blocks`, or the co-located `*.cloudcannon.structure-value.yml` file).
 3. Copy the full field list from the structure `value`.
 4. Populate fields that have content from the original page.
-5. For each remaining field, decide between _empty_ and _absent_:
+5. Write every remaining field too. The original page decides its value:
 
    | The original page…                                                                                   | Write into the content file                                                |
    | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -126,7 +126,7 @@ Every field from a block's structure `value` appears in the content file, even i
    **MUST NOT:** write an empty value over a default the original page was rendering.
    **Why:** migration must not change what the page renders. `button:` on a form whose component defaults `button` to `'Send'` deletes a visible button, and nothing in the build catches it.
 
-   Read the parameters of the block component _and_ of any component it forwards props to. Rule #1 requires the **key** to be present, not a fabricated **value** — see [structures.md § Don't seed empty strings](../cloudcannon-configuration/structures.md#dont-seed-empty-strings-for-genuinely-optional-fields).
+   Read the parameters of the block component _and_ of any component it forwards props to. Rule #1 requires the **key** to be present, not a fabricated **value** — see [structures.md § Choosing the empty default](../cloudcannon-configuration/structures.md#choosing-the-empty-default).
 
 Keep presentation in the component — class names, SVG, layout `<br>` — and copy into content only what an editor should change. See [visual-editing-reference.md § Where does a value belong](../cloudcannon-visual-editing/visual-editing-reference.md#where-does-a-value-belong--frontmatter-structure-value-default-or-hardcoded).
 
@@ -145,7 +145,7 @@ Extract one or a few representative pages, build, and fix errors before extracti
 
 #### Null values in YAML
 
-A bare key (`tagline:`) parses as `null`, not as an absent key or an empty string. The schema must accept `null` for optional fields, and templates must guard on the value — see [structures.md § Handling null values from empty YAML fields](../cloudcannon-configuration/structures.md#handling-null-values-from-empty-yaml-fields).
+A bare key (`tagline:`) parses as `null`, not as an absent key or an empty string. The schema must accept `null` for optional fields, and templates must handle it — see [structures.md § Handling null values from empty YAML fields](../cloudcannon-configuration/structures.md#handling-null-values-from-empty-yaml-fields).
 
 ### One field per visual slot
 
@@ -158,9 +158,9 @@ The goal: every field in the data panel corresponds to exactly one thing on the 
 
 ### API-driven content → local files
 
-Convert build-time API fetches (headless CMS, REST endpoints, placeholder APIs) to a local collection. Fetched content is invisible to CloudCannon, so editors can't manage it.
+Convert build-time API fetches (headless CMS, REST endpoints, placeholder APIs) to a local collection. Fetched content is invisible to CloudCannon, so editors can't manage it. For a headless CMS, read [headless-cms.md](headless-cms.md): getting the content without API access, field shapes, the converter, and rich text.
 
-- **Create** content files matching the API's data shape, a schema covering the fields the templates use, and routes that read the local files. Remove the API URL from environment variables and config.
+- **Create** content files from the API's data, with CMS-only shapes mapped to plain front matter ([headless-cms.md § Field shapes](headless-cms.md#field-shapes)), a schema covering the fields the templates use, and routes that read the local files. Remove the API URL from environment variables and config.
 - **Sample content:** enough entries to exercise pagination and listing pages (6+ for a blog paginated at 6). Thematically appropriate beats lorem ipsum.
 - **Match** route parameters to the new files' IDs. API-driven pages often have custom slug logic (truncation, transliteration) that differs from filename-derived IDs, and a mismatch is a 404.
 

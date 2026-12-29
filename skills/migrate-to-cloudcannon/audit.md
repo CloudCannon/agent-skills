@@ -8,11 +8,14 @@ The SSG-agnostic parts of Phase 1. The audit procedure itself is per SSG — [as
 
 Record for every site:
 
+- **Where the content comes from.** When it comes from a headless CMS at build time, add the steps in [headless-cms.md § Phase 1](headless-cms.md#phase-1-audit-the-cms-not-the-repo).
+
 - **Package manager and version** — see [build-commands.md § Package manager](../cloudcannon-configuration/build-commands.md#package-manager).
 - **Where the site sits in the repository** — the root, or a subfolder beside other code or other sites. For a subfolder, record the folder and how many CloudCannon sites the repository will hold — see [monorepos.md](../cloudcannon-configuration/monorepos.md).
 - **Where the live site is hosted.** Advise the user, then record their choice:
   - **The site needs no server:** recommend CloudCannon hosting. It is static hosting on Cloudflare, and forms post to an Inbox.
   - **Parts of the site need a server** (auth, accounts, checkout, API routes the browser calls): name those parts, and recommend keeping the live site on a host that runs them, with CloudCannon for editing.
+  - **A server only for the outgoing CMS's draft preview** doesn't count: it goes with the CMS ([server-features.md](../cloudcannon-configuration/server-features.md)).
 - **Headers and redirects**, from every source: the SSG's config, `_headers`, `_redirects`, `netlify.toml`, `vercel.json`. When CloudCannon hosts the site, they move to `.cloudcannon/routing.json` — see [routing.md](../cloudcannon-configuration/routing.md).
 
 ### Forms

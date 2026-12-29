@@ -8,6 +8,8 @@ Cross-page content (navigation, CTAs, testimonials, site settings) lives in data
 
 **Default to editable.** All user-facing text should be editable. Never leave common UI sections hardcoded without explicit justification from the customer. If an editor can see it on the page, they must be able to edit it.
 
+Visible copy also hides in locale dictionaries (`translate.x`, `t('key')`). Trace each call to the text it renders. When the site has an i18n system, it comes out first: [`make-site-multilingual/migrating-from-i18n.md` § A3](../make-site-multilingual/migrating-from-i18n.md#a3-remove-the-old-infrastructure).
+
 ### Shared-UI treatment table
 
 Every site has most of these. For each row, the default treatment is non-negotiable unless you have a written technical reason not to — scan the repo for each one and either implement it or document the exception in `.cloudcannon/migration/visual-editing.md`.

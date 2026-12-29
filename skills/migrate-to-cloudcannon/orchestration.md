@@ -17,7 +17,7 @@ How the main agent runs a migration: it orchestrates, and each phase runs in a s
 
 - Owns one phase, or one chunk of one when the phase is split — see [§ Splitting a phase](#splitting-a-phase).
 - Reads its phase docs per [reading-order.md](reading-order.md), does the work, tracks the phase's checklist items, and writes the phase note — see [SKILL.md § Per-phase workflow](SKILL.md#per-phase-workflow).
-- Never dispatches subagents of its own.
+- May hand lookups or parts of its own phase to helper subagents. It still owns the phase note, never talks to the user, and never verifies its own phase: a helper it dispatches doesn't count as a verifier. Only a verifier the orchestrator briefs checks a readiness row ([§ Verification](#verification)).
 
 **Host without a subagent tool:** the orchestrator runs each phase itself, in order, with the same notes, gates and checklists.
 
@@ -34,6 +34,7 @@ Give each subagent:
 - The notes to read as input — `audit.md` and every earlier phase note
 - The note to write, and when to stop: the phase's row in [SKILL.md § Phase handoff readiness](SKILL.md#phase-handoff-readiness) is met
 - The answers the user has already given that bear on this phase
+- Environment constraints and actions refused in earlier phases (an `ignore-scripts` npm setting, a denied command), with the workaround or "none". A subagent never retries an action another agent was refused
 - The return format below
 
 ## Return
@@ -57,6 +58,7 @@ At most 10 lines:
 - One subagent per phase, in order. The next phase starts only once the current phase's readiness row is verified.
 - A phase splits into chunks only per [§ Splitting a phase](#splitting-a-phase).
 - Nothing runs in parallel. Phases and chunks share `cloudcannon.config.yml`, layouts, component registration and the build output.
+- A step outside the five phases, such as a scrape before Phase 1 or [`make-site-multilingual`](../make-site-multilingual/SKILL.md) and [`translate-site`](../translate-site/SKILL.md) after Phase 5, runs as its own subagent. It writes its own note in `.cloudcannon/migration/`, and a fresh verifier checks it against its own skill's checklist (such as [`make-site-multilingual/setup.md` § Checklist](../make-site-multilingual/setup.md#checklist)). Run post-migration steps after the user's Phase 5 checks in CloudCannon, unless the user asks to batch them.
 
 ## Working files
 

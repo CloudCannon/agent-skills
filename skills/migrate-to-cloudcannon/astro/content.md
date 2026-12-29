@@ -84,9 +84,11 @@ Key points:
 
 - `{ eager: true }` resolves at build time (no async)
 - The `typeof` check handles components whose prop type allows both `ImageMetadata` and `string` (common in templates with dual static/optimized support)
-- The `?? image` fallback handles external URLs or `public/` paths gracefully
+- The `?? image` fallback handles external URLs and `public/` paths. **Keep it, at least under `ENV_CLIENT`:** an image uploaded in the Visual Editor isn't in the glob until the next build, and without the fallback the `<img>` disappears along with the image region that would show CloudCannon's preview of it ([visual-editing-reference.md § Images in registered components](../../cloudcannon-visual-editing/visual-editing-reference.md#images-in-registered-components))
 - Works with `<Image>`, `<Picture>`, or any `astro:assets` component
 - Frontmatter stores the full repo-relative path (`/src/assets/images/...`) — this matches the `import.meta.glob` pattern
+
+**CSS backgrounds and `<picture>` sources** have no `<Image>` to hand the import to: resolve them with `getImage()` from `astro:assets`. In a component the Visual Editor re-renders, branch on `ENV_CLIENT`, since the editor's `getImage` returns its input unchanged ([visual-editing-reference.md § Use `ENV_CLIENT` editing fallbacks](../../cloudcannon-visual-editing/astro/visual-editing-reference.md#use-env_client-editing-fallbacks-when)).
 
 When migrating a component that originally used `import` statements for images (e.g. `import heroImg from "@/assets/images/hero.jpg"`), replace the import with this glob pattern so the image path can come from CMS-editable frontmatter instead of hardcoded imports.
 
@@ -112,6 +114,17 @@ The rule is in [../content.md § API-driven content → local files](../content.
 2. Add a collection definition to `content.config.ts` with a Zod schema covering the fields the templates use.
 3. Refactor page routes that called `fetch()` to use `getCollection()` / `getEntry()` + `getStaticPaths()`, with `params: { post: post.id }`.
 4. Refactor components that also fetched from the API (listing components, launchers, search).
+
+For a headless CMS, also remove its SDK ([../headless-cms.md](../headless-cms.md) covers the content side):
+
+- The block registry → the `componentMap` and `BlockRenderer` ([page-building.md](page-building.md))
+- Block props → content keys
+- Nested one-item blocks → direct component calls
+- Preview middleware, bridge scripts and preview-only adapters → removed
+- Image-service URLs → local images through `<Image>` or `getImage()`, at the same widths
+- Link and asset helpers → plain strings
+
+Then grep the build output for the CMS's domains: none should remain.
 
 ### Extracting TypeScript config to JSON data files
 

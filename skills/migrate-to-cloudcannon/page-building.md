@@ -69,6 +69,8 @@ Give each page one `<h1>`. Keep it where the site's own pages put it: in the fir
 When a block's rich-text field opens with a heading in most of its instances, as when a template passes a whole HTML slot, give the block an optional `heading` input and keep the rest as the body. Render the heading as the same element with the same classes, and check with a script that heading plus body rebuild each old value.
 **Why:** a heading field gives editors a clear place to type, and the block a sidebar label.
 
+**When the site is multilingual, or languages are planned,** render each object sub-array's items through a registered component and seed `_uuid` on every block and item during the migration, so [`make-site-multilingual` § 3g](../make-site-multilingual/tagging.md#3g-namespacing-arrays-and-page-builder-blocks) doesn't rebuild the same arrays. Check its precondition first: an item can be its own component only when it renders correctly from its own fields.
+
 ### Structures
 
 Define a structure for each block type, with the key the SSG's dispatcher reads to pick the block's template as the discriminator. For 5+ block types, use the [split co-located approach](../cloudcannon-configuration/structures.md#split-co-located-approach-5-block-types).
@@ -82,6 +84,10 @@ Define a structure for each block type, with the key the SSG's dispatcher reads 
 | Combined        | Reference block plus per-instance props                                           | Shared body copy from a data file, with per-instance `background` and `textColor` |
 
 Editors get visual editing on reference blocks through `@data[key]` regions — see [visual-editing-reference.md § Shared-data / computed-content handling](../cloudcannon-visual-editing/visual-editing-reference.md#shared-data--computed-content-handling).
+
+### Structured content inside a block
+
+A block's markdown field holds prose. Give its cards, buttons or callouts their own fields or a nested array, rendered by sub-components, not snippets in that field. **Why:** the block's data already has that structure, so nested inputs give editors real fields and a live re-render, where a snippet shows as a card.
 
 ### CSS class overrides between blocks
 

@@ -67,25 +67,24 @@ value:
   external: false
 ```
 
-### Don't seed empty strings for genuinely-optional fields
+### Choosing the empty default
 
-There's a tension with rule #1: every field that appears on any item must be in the value, but an `""` default for a field no item should have **on creation** persists into frontmatter and breaks downstream conditionals.
+Every key stays in the `value`. Only its default changes:
+
+- **Plain text:** `""` or a bare key.
+- **Enums, URLs, dates and numbers:** a bare key, with `.nullish()` in a Zod schema.
+  **Why:** `""` isn't a valid enum, URL or date, so a new block fails the build until an editor
+  fills the field in. `0` looks like a real value.
 
 ```yaml
-# ❌ Wrong — empty string persists, satisfies z.string().optional(), surfaces as a visible empty editable region
 value:
   heading: Ready to Begin Your Journey?
   primaryLabel: Schedule a Consultation
-  secondaryLabel: ""   # breaks ?.trim() button conditionals
-  secondaryHref: ""
-
-# ✓ Right — omit optional fields the editor adds explicitly
-value:
-  heading: Ready to Begin Your Journey?
-  primaryLabel: Schedule a Consultation
+  secondaryLabel: ""
+  secondaryStyle: # enum: "" fails validation
 ```
 
-Reconcile: rule #1 means "if any **existing** item has a field a template reads, the value template must declare it (with empty default)." It does NOT mean "seed every nullable field as `''`." Audit `*.cloudcannon.structure-value.yml`, `_structures.*.values[].value` in `cloudcannon.config.yml`, and `.cloudcannon/schemas/<collection>.md` — every `: ""` is either a real default (keep) or an over-eager seed (delete).
+For how templates handle an empty value, see [visual-editing-reference.md § Empty and missing fields](../cloudcannon-visual-editing/visual-editing-reference.md#empty-and-missing-fields).
 
 **Migrating an existing page?** A field the original page never passed may still be rendering a component default — write that resolved default, not an empty value. See [content.md § Extraction pattern](../migrate-to-cloudcannon/content.md#extraction-pattern-per-block).
 
@@ -100,7 +99,7 @@ In YAML, a bare key with no value (`tagline:`) parses as `null`, not as an empty
 
 **MUST:** treat `null` as a value, not as absent. Optional fields reach components as `null` — that is what CloudCannon writes for most input types when an editor clears an input, and what a bare key in a hand-authored content file already parses to. `empty_type` changes what one input writes; `.nullish()` changes what the schema accepts. Neither makes the value absent.
 
-A default declared in the component's own signature is therefore not applied to a content field — resolve the default where the value is consumed instead. Guard on the value, not its presence: `{title && ...}` — both `null` and `""` are falsy.
+A default declared in the component's own signature is therefore not applied to a content field — resolve the default where the value is consumed instead. Test the value, not its presence: `null` and `""` are both falsy. On a text region, use the test to set a class, not to remove the element, unless the element still shows when empty, as a button does — see [visual-editing-reference.md § Empty and missing fields](../cloudcannon-visual-editing/visual-editing-reference.md#empty-and-missing-fields).
 
 This bites hardest in JS-based SSGs, where a declared default fires only on `undefined` — Astro: [configuration-gotchas.md § Destructuring defaults never fire on content fields](astro/configuration-gotchas.md#destructuring-defaults-never-fire-on-content-fields).
 
@@ -423,13 +422,13 @@ See [configuration-gotchas.md § Configure object inputs with preview icons](con
 
 ### Field-to-YAML mapping
 
-| Prop type | YAML default                                                                                                 | Notes                                                                                                                                                                                                                                                                                         |
-| --------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| String    | bare key (`title:`)                                                                                          | Parses as `null`. If the field has a closed value set (variants, sizes, alignment), the input should be `type: select` — see [configuration-gotchas.md § Configure variant/enum-like fields as select inputs](configuration-gotchas.md#configure-variant--enum-like-fields-as-select-inputs). |
-| Boolean   | `false`                                                                                                      |                                                                                                                                                                                                                                                                                               |
-| Number    | the component default (e.g. `columns: 3`); omit rather than seeding `0` when the field is genuinely optional | Input must be `type: number`. If input is `type: text`, quote as string (`price: "29"`) — bare numbers with text inputs cause a "misconfigured" error.                                                                                                                                        |
-| Array     | `[]`                                                                                                         |                                                                                                                                                                                                                                                                                               |
-| Object    | nested shape with empty fields                                                                               | E.g. `image:\n  src:\n  alt:`. Gives CC the field structure for the object input.                                                                                                                                                                                                             |
+| Prop type | YAML default                                                                | Notes                                                                                                                                                                                                                                                                                         |
+| --------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| String    | bare key (`title:`)                                                         | Parses as `null`. If the field has a closed value set (variants, sizes, alignment), the input should be `type: select` — see [configuration-gotchas.md § Configure variant/enum-like fields as select inputs](configuration-gotchas.md#configure-variant--enum-like-fields-as-select-inputs). |
+| Boolean   | `false`                                                                     |                                                                                                                                                                                                                                                                                               |
+| Number    | the component default (e.g. `columns: 3`), or a bare key when there is none | Input must be `type: number`. If input is `type: text`, quote as string (`price: "29"`) — bare numbers with text inputs cause a "misconfigured" error.                                                                                                                                        |
+| Array     | `[]`                                                                        |                                                                                                                                                                                                                                                                                               |
+| Object    | nested shape with empty fields                                              | E.g. `image:\n  src:\n  alt:`. Gives CC the field structure for the object input.                                                                                                                                                                                                             |
 
 ### Fields to include vs exclude
 
@@ -448,16 +447,16 @@ See [configuration-gotchas.md § Configure object inputs with preview icons](con
 
 ### Guarding empty objects and arrays in components
 
-In YAML, `image:\n  src:\n  alt:` creates `{ src: null, alt: null }` — a truthy object. `actions: []` is also truthy. Component conditionals must check for meaningful content, not just the outer value:
+In YAML, `image:\n  src:\n  alt:` creates `{ src: null, alt: null }` — a truthy object. `actions: []` is also truthy. Component conditionals must check for meaningful content, not just the outer value. These guards are for images, icons and other parts that throw or can't render when empty, and for buttons and other elements that still show with no text. Other text regions, and array containers, always render — see [visual-editing-reference.md § Empty and missing fields](../cloudcannon-visual-editing/visual-editing-reference.md#empty-and-missing-fields) and [§ Array editing](../cloudcannon-visual-editing/visual-editing-reference.md#array-editing).
 
 - Objects: check a meaningful inner field — `image?.src &&` not `image &&`, `(callToAction?.text || callToAction?.icon) &&` not `callToAction &&`.
 - Images: **MUST** guard every image render with `image?.src &&`, including in components that already default the prop. **Why:** on re-render the Visual Editor passes empty image objects (`{ src: null, alt: null }`) through intact, even where the build path stripped or defaulted them, and `<Image>` throws on the missing `src`/`alt`. Build-only checks never exercise this path.
-- Arrays: check `.length` — `actions?.length > 0 &&` not `actions &&`.
-- Numbers: don't seed `0` as a placeholder for a genuinely-optional numeric field — nothing distinguishes it from a real zero. Where `0` is a legitimate value, guard with an explicit comparison (`rating > 0 &&`), never bare truthiness.
+- Arrays: check `.length`, not `actions` itself. On an array region, use it to hide the container (`hidden={!actions?.length}`), not to leave it out.
+- Numbers: leave an optional field's key bare rather than seeding `0` — nothing distinguishes it from a real zero. Where `0` is a legitimate value, guard with an explicit comparison (`rating > 0 &&`), never bare truthiness.
 
-When iterating, render every item and guard the empty content inside each one, never the item itself. Filtering out items breaks array regions — see [visual-editing-reference.md § Array editing](../cloudcannon-visual-editing/visual-editing-reference.md#array-editing).
+When iterating, render every item, even an empty one. Filtering out items breaks array regions — see [visual-editing-reference.md § Array editing](../cloudcannon-visual-editing/visual-editing-reference.md#array-editing).
 
-Check and update these guards in the content phase, as the first content file for each block type is created. **Why:** an unguarded null is a build failure, not a cosmetic defect — `<Icon name={null}>` crashes `astro build`. Revisit during the visual-editing phase only to confirm every `data-editable` element is still conditionally rendered. See [visual-editing-reference.md § Content-sourced objects and arrays are never falsy](../cloudcannon-visual-editing/visual-editing-reference.md#content-sourced-objects-and-arrays-are-never-falsy) for the full pattern with code examples. The examples above are JavaScript; Hugo's idioms (`with`, `isset`) are in [hugo/visual-editing-reference.md § Nil safety](../cloudcannon-visual-editing/hugo/visual-editing-reference.md#nil-safety).
+Check and update these guards in the content phase, as the first content file for each block type is created. **Why:** an unguarded null is a build failure, not a cosmetic defect — `<Icon name={null}>` crashes `astro build`. Revisit during the visual-editing phase to confirm text regions still render when empty ([visual-editing-reference.md § Empty and missing fields](../cloudcannon-visual-editing/visual-editing-reference.md#empty-and-missing-fields)). See [visual-editing-reference.md § Content-sourced objects and arrays are never falsy](../cloudcannon-visual-editing/visual-editing-reference.md#content-sourced-objects-and-arrays-are-never-falsy) for the full pattern with code examples. The examples above are JavaScript; Hugo's idioms (`with`, `isset`) are in [hugo/visual-editing-reference.md § Nil safety](../cloudcannon-visual-editing/hugo/visual-editing-reference.md#nil-safety).
 
 ## Default values from components
 
@@ -467,7 +466,7 @@ When a component resolves a default for a prop (e.g. `columns = 3` in the signat
 
 **MUST NOT:** invent placeholder copy for a field that already has a component default. The structure then advertises one value while the page renders another.
 
-Defaults computed from other props or runtime data (`variants[variant].icon`, `getPermalink()`) cannot be expressed in YAML. Leave them out of the structure value and make the component tolerate `null` — see [Handling null values](#handling-null-values-from-empty-yaml-fields).
+Defaults computed from other props or runtime data (`variants[variant].icon`, `getPermalink()`) cannot be expressed in YAML. Leave the key bare in the structure value and make the component tolerate `null` — see [Handling null values](#handling-null-values-from-empty-yaml-fields).
 
 ## Common mistakes
 

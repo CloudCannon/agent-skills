@@ -16,6 +16,8 @@ The individual `detect-*` subcommands, for cross-checking the audit, are in [clo
 
 When the CLI is unavailable (sandbox network limits, a version mismatch), or the content files don't exist yet because a later phase creates them, write the config by hand from the audit. The review and customization below still apply.
 
+**When no content files exist yet** (content still lives in a headless CMS), write the planned front matter from the audit's field mapping with a throwaway script, and run the file-reading checks on it: field completeness, `_inputs`, schema files, URLs and the content schema. Phase 3 grows the same mapping into its converter ([migrate-to-cloudcannon/headless-cms.md](../migrate-to-cloudcannon/headless-cms.md#write-one-converter)).
+
 ## Review the generated config
 
 | Key                  | Rule                                                                                                                                                                                                                    |
@@ -257,7 +259,7 @@ Work through these, then the SSG's checklist, before moving to the next phase. O
 
 - [ ] The CloudCannon config file exists and is valid
 - [ ] Build settings are nested under `"build"` in `.cloudcannon/initial-site-settings.json`
-- [ ] The build command alone produces the complete output — see [build-commands.md § Checks](build-commands.md#checks)
+- [ ] The build command alone produces the complete output — see [build-commands.md § Checks](build-commands.md#checks). When the build still depends on a fetch that Phase 3 removes, check the `build` script's steps now and run the build at the end of Phase 3
 - [ ] `.cloudcannon/README.md` exists with editor-facing documentation
 
 ### Collections

@@ -112,8 +112,8 @@ Work through every item after implementing editable regions, then the extra item
       → [Text editing](visual-editing-reference.md#text-editing)
 - [ ] **Source editables**: Hardcoded text in page templates has `data-editable="source"` with `data-path` and `data-key`.
       → [Source editables](visual-editing-reference.md#source-editables-for-hardcoded-content)
-- [ ] **Conditional guards**: Every `data-editable` element whose field can be undefined/null is wrapped in a conditional
-      → [Guard optional fields](visual-editing-reference.md#guard-optional-fields)
+- [ ] **Empty and missing fields**: Text regions render when their value is empty, hidden on the live site with CSS; buttons, badges and other elements that still show when empty are removed instead, and elements whose key can be missing are guarded
+      → [Empty and missing fields](visual-editing-reference.md#empty-and-missing-fields)
 - [ ] **Inline vs block text**: `data-type` matches the field's input config — block-level inputs need `data-type="block"` on a block-level host element (not `<p>`)
       → [Text editing](visual-editing-reference.md#text-editing)
 - [ ] **Component prop contract**: Registered components take the shape of their `data-prop` value directly — not a named wrapper prop
