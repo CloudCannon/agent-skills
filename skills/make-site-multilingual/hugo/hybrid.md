@@ -60,7 +60,7 @@ disableDefaultLanguageRedirect = true
 
 **Why:** `rosey generate` reads Hugo's `/fr/` pages too. French text becomes source strings, and where English and French disagree on a key, Rosey keeps one `original` with no warning. It has no exclude option, and `data-rosey-ignore` on the French `<html>` doesn't stop it. `rosey build` still translates the French pages, because it matches by key.
 
-The postbuild below does this in its first five lines.
+`rosey:generate` below does this.
 
 ### Content keys only on pages with no translated file
 
@@ -95,7 +95,7 @@ Shared UI (nav, footer, "minutes", "Recent posts") keeps its keys everywhere. Th
 
 ### `<html lang>` follows the language
 
-**MUST use `<html lang="{{ site.Language.Lang }}">`.** Hugo-built French pages are French before Rosey runs; a literal `lang="en"` mislabels them in any build that skips the postbuild.
+**MUST use `<html lang="{{ site.Language.Lang }}">`.** Hugo-built French pages are French before Rosey runs; a literal `lang="en"` mislabels them in any build that skips Rosey.
 
 ### All template UI text through Rosey, no `{{ i18n }}`
 
@@ -121,34 +121,27 @@ Render-time formatting still differs: Hugo-built pages show `7 mars 2022` from `
 
 `params.locales` is the list the [locale picker](overview.md#visitor-facing-locale-picker) reads. Pages without a translation keep the switcher: their content is keyed. This is Phase 8 step 11.
 
-## Postbuild
+## Build scripts
 
-`init` writes most of this; replace its first `rosey generate` line with the copy, and add the fix script at the end. Copy [`scripts/fix-rosey-pages.mjs`](../scripts/fix-rosey-pages.mjs) into `.cloudcannon/`.
+`init` writes most of these. Replace its `rosey:generate`, add `--cleanDestinationDir` to `build`, and add the fix script to the end of the `rosey` chain. Copy [`scripts/fix-rosey-pages.mjs`](../scripts/fix-rosey-pages.mjs) into `.cloudcannon/`.
 
-```bash
-#!/usr/bin/env bash
-
-# Generate from the default language only: Hugo's /fr/ pages would add French source strings
-rm -rf _rosey_source
-cp -R public _rosey_source
-rm -rf _rosey_source/fr
-npx rosey generate --source _rosey_source
-rm -rf _rosey_source
-
-npx rosey-cloudcannon-connector write-locales --source rosey --dest public --locales fr
-npx rosey-cloudcannon-connector install-client --dest public
-
-rm -rf _untranslated_site
-mv ./public ./_untranslated_site
-npx rosey build --source _untranslated_site --dest public --default-language en --default-language-at-root --exclusions "\.(html?)$"
-
-node .cloudcannon/fix-rosey-pages.mjs --source _untranslated_site --dest public --locales fr --pager-segment page
+```json
+{
+  "scripts": {
+    "build": "hugo --minify --cleanDestinationDir && npm run rosey",
+    "rosey": "npm run rosey:generate && npm run rosey:locales && npm run rosey:client && npm run rosey:build && npm run rosey:fix-pages",
+    "rosey:generate": "rm -rf _rosey_source && cp -R public _rosey_source && rm -rf _rosey_source/fr && rosey generate --source _rosey_source && rm -rf _rosey_source",
+    "rosey:locales": "rosey-cloudcannon-connector write-locales --source rosey --dest public --locales fr",
+    "rosey:client": "rosey-cloudcannon-connector install-client --dest public",
+    "rosey:build": "rm -rf _untranslated_site && mv public _untranslated_site && rosey build --source _untranslated_site --dest public --default-language en --default-language-at-root --exclusions \"\\.(html?)$\"",
+    "rosey:fix-pages": "node .cloudcannon/fix-rosey-pages.mjs --source _untranslated_site --dest public --locales fr --pager-segment page"
+  }
+}
 ```
 
 - **Remove every locale directory** from `_rosey_source` (`rm -rf _rosey_source/fr _rosey_source/de`).
 - **Sitemaps:** Hugo writes one per language (`public/{locale}/sitemap.xml`), listing only the pages it built. If the user wants translated pages in the sitemap, the step adds the pages Rosey generated to that language's file — see [../setup.md § Fix the head and sitemap](../setup.md#fix-the-head-and-sitemap-on-generated-pages).
 - **`--pager-segment page`** deletes Rosey's `/fr/blog/page/3/` when Hugo built `/fr/blog/` itself. Rosey builds it from the English listing, so it lists English posts and nothing links to it. Change `page` if the site sets `paginatePath` / `pagination.path`.
-- **Don't add `set -e` or other shell options.** CloudCannon sources the postbuild, so they leak into its runner.
 - **Add `_rosey_source/` to `.gitignore`**, next to `_untranslated_site/` ([Phase 4](../setup.md#phase-4-make-the-site-rosey-ready-the-pipeline)).
 
 ## Phase 8, step by step

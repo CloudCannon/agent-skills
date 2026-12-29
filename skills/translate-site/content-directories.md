@@ -102,7 +102,7 @@ Translate: `title`, headings (`*.heading`, `*.subheading`), descriptions (`*.des
 Body rules:
 
 - Preserve markdown formatting (bold, italic, links, lists, blockquotes)
-- Keep link URLs unchanged — translate only link text, not `href`
+- Keep link URLs unchanged — translate only link text, not `href`. A root-relative internal link (`/blog/…`) stays as it is: `rosey build` adds the locale prefix on locale pages. On a Hugo site with Hugo languages, check how the site localizes links first
 - Keep code blocks in the source language (code examples, CLI commands, HTML snippets)
 - Preserve MDX components and Hugo shortcodes (`{{< alert >}}`, `{{% note %}}`) — keep their syntax and parameter names, translate only the text inside
 - Keep technical terms and product names (Rosey, CloudCannon, Bookshop)

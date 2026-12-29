@@ -56,7 +56,7 @@ Render each item through its own registered component so CloudCannon renders it 
 </div>
 ```
 
-That single `data-component` on the array-item is the whole fix for a uniform sub-array — no `data-component-key`, `data-id-key`, or `<template>` is needed.
+That single `data-component` on the array-item is the whole fix for a uniform sub-array — no `data-component-key`, `data-id-key`, or `<template>` is needed — provided the item renders correctly from its own fields alone ([§3g](../tagging.md#rule-put-rosey-attributes-_inside_-each-items-component-not-on-the-loop-element)).
 
 The same principle applies to a top-level `content_blocks` loop, where each block is already its own component:
 
@@ -70,6 +70,12 @@ The same principle applies to a top-level `content_blocks` loop, where each bloc
 ```
 
 This requires a `_uuid` input in `cloudcannon.config.yml` and `_uuid:` in every structure value — see [§3g](../tagging.md#stable-namespace-values-uuids-cloudcannon-sites-rcc-layer). Existing content files need a **seeding pass**, including structure defaults and `src/data/*.json` — follow the procedure in [§3g](../tagging.md#seeding-_uuid-into-existing-content-rcc-layer) rather than hand-editing, and grep the built output for `data-rosey-ns="undefined"` afterwards. For a working example, see the [Rosey Astro Starter](https://github.com/CloudCannon/rosey-astro-starter) (`Page.astro` and `cloudcannon.config.yml`).
+
+**MUST declare `_uuid` in the content schema** of every block and every namespaced item: `_uuid: z.string().nullish()`.
+**Why:** `z.object` strips undeclared keys, and Astro omits an attribute whose value is `undefined`. Every block loses its namespace and they collide, while a search for `data-rosey-ns="undefined"` finds nothing. Check instead that every block and item root carries a non-empty `data-rosey-ns`.
+
+**MUST NOT put `data-rosey-ns` on an item root that also carries `data-prop-*`.** Put it on the first element inside the root.
+**Why:** editable regions re-render such an item one level deep, so the namespace appears twice in the editor (`…:<uuid>:<uuid>:title`). The built keys are correct, but the RCC's locale view looks up the doubled key and shows the default language.
 
 **Structural wrappers get no namespace.** A grid cell, column, slide, or tab panel that only positions its children MUST NOT carry `data-rosey-ns` — destructure `_uuid` so it doesn't reach the DOM, but don't use it. Otherwise dragging a block between columns re-keys every string inside it ([§3g](../tagging.md#rule-the-namespace-goes-on-the-component-that-renders-its-own-text)).
 
@@ -158,7 +164,7 @@ Astro processes and bundles a `<script>` tag that isn't `is:inline`, so the bare
 </script>
 ```
 
-Inside an `is:inline` script, use the `/_rcc/client.mjs` form and keep `install-client` in the postbuild.
+Inside an `is:inline` script, use the `/_rcc/client.mjs` form and keep `install-client` in the build.
 
 ## Split-by-Directory for Body Content
 
@@ -168,6 +174,9 @@ When implementing split-by-directory (Phase 8 of the main skill) in Astro:
 - Use a dynamic `[locale]` route: `src/pages/[locale]/blog/[...slug].astro`, with `getStaticPaths` iterating locale codes and fetching from the matching collection.
 - **MUST build the path from the entry's file id, not its translated title** — every locale's copy of a post shares one URL path (Phase 8 step 3).
 - Suppress auto-derived `data-rosey` on frontmatter fields with `data-rosey={false}`.
+- MDX components rendered inside `<Content />` carry no `data-rosey` (Phase 8 step 8).
+- Give every page that shows split content a `[locale]` route too: blog listings, tag pages, and a catch-all `src/pages/[locale]/[...slug].astro` for page-builder pages with a "latest posts" block (Phase 8 step 12).
+- Pass `--pager-segment ""` to the fix script: `paginate()` emits `/blog/2/`, with no segment before the number.
 - Use snake_case collection names (`blog_fr`, `blog_de`) — consistent with `data_config` keys like `locales_fr`.
 - **All-languages-prefixed mode:** these per-locale collections are **the one exception** to the "never prefix your own routes" rule (Phase 1 step 5) — because the SSG, not Rosey, generates them. So the default language also needs its own prefixed route (`/en/blog/...`) and a matching collection URL (Phase 5e): include the default locale in `getStaticPaths` and give its collection an `/en/` `url`. **Ordinary routes must still not be prefixed** — `about.astro` stays at `/about/` and `rosey build` relocates it.
 
@@ -177,7 +186,7 @@ Astro sites avoid the locale-mixing problem in Phase 8 step 6 for free **only if
 
 ### Internal links
 
-`rosey build` prefixes root-relative `<a href>` on these pages too, so plain `/about/` links are right in the deployed site (Phase 8 step 7). A helper is still useful for `astro dev`, which serves the pages without the postbuild, and for links Rosey can't reach (built in client JS, or absolute):
+`rosey build` prefixes root-relative `<a href>` on these pages too, so plain `/about/` links are right in the deployed site (Phase 8 step 7). A helper is still useful for `astro dev`, which serves the pages without Rosey, and for links Rosey can't reach (built in client JS, or absolute):
 
 ```ts
 export function localizeUrl(url: string, locale: string, defaultLocale: string) {
@@ -289,13 +298,14 @@ When implementing the locale picker (Phase 9 of the main skill) in Astro:
 
 ```astro
 ---
+// pathname: the page's default-language path, passed in by the layout.
+const { pathname = "/" } = Astro.props;
 const localeConfig = { fr: "FR", de: "DE" };
 const localeCodes = Object.keys(localeConfig);
 const defaultLocale = "en";
 // Set to false if you built with all-languages-prefixed mode (no --default-language-at-root):
 // then the default language also lives under /en/ and its picker link must be prefixed too.
 const defaultLanguageAtRoot = true;
-const pathname = Astro.url.pathname;
 
 const segments = pathname.split("/").filter(Boolean);
 const isLocalePath = localeCodes.includes(segments[0]) || segments[0] === defaultLocale;
@@ -308,7 +318,7 @@ function buildPath(base, locale) {
   return `/${locale}${base.startsWith("/") ? base : `/${base}`}`;
 }
 ---
-<nav aria-label="Language">
+<nav aria-label="Language" data-locale-picker>
   <a href={buildPath(basePath, defaultLocale)} data-rosey-ignore hreflang={defaultLocale}>EN</a>
   {localeCodes.map((code) => (
     <a href={buildPath(basePath, code)} data-rosey-ignore hreflang={code}>
@@ -317,19 +327,22 @@ function buildPath(base, locale) {
   ))}
 </nav>
 <script>
-  // (RCC layer) Hide the nav picker inside the Visual Editor — the RCC injects its
-  // own floating locale switcher there. Harmless off CloudCannon: inEditorMode is unset.
-  if (window.inEditorMode) {
-    document
-      .querySelectorAll("nav[aria-label='Language']")
-      .forEach((nav) => ((nav as HTMLElement).style.display = "none"));
-  } else {
-    document.querySelectorAll("nav[aria-label='Language'] a").forEach((link) => {
-      const match = link.pathname === window.location.pathname;
-      link.classList.toggle("active", match);
+  if (!window.inEditorMode) {
+    document.querySelectorAll("[data-locale-picker] a").forEach((link) => {
+      link.classList.toggle("active", link.pathname === window.location.pathname);
     });
   }
 </script>
+```
+
+Hide it in the editor with the Phase 9 CSS rule.
+
+**Take the path as a prop, not from `Astro.url`.** When the header is a registered component, editable regions re-render it in the browser, where `Astro.url` is undefined. Pass the path on the component region with `data-literal-pathname`, as well as to the component itself:
+
+```astro
+<editable-component data-component="header" data-prop="@data[site]" data-literal-pathname={Astro.url.pathname}>
+  <Header {...site} pathname={Astro.url.pathname} />
+</editable-component>
 ```
 
 ---

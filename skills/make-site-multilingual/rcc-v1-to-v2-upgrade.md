@@ -15,19 +15,18 @@ Use this when the site already runs RCC **v1** (form-based Data Editor with YAML
 | `rcc.yaml`                | `rosey/rcc.yaml` — v1 config (locales, Smartling, namespace pages)      |
 | `translations/` YAML      | `rosey/translations/{locale}/*.yaml`                                    |
 | `translations` collection | `collections_config.translations` in `cloudcannon.config.yml`           |
-| Postbuild                 | `.cloudcannon/postbuild` — look for `tag`, `generate`                   |
+| Pipeline                  | `.cloudcannon/postbuild` — look for `tag`, `generate`                   |
 | Smartling                 | `rosey/smartling-translations/`, `outgoing-smartling-translations.json` |
 | URL translations          | `rosey/base.urls.json`, `rosey/locales/*.urls.json`                     |
 | TS declarations           | `env.d.ts` with `declare module 'rosey-cloudcannon-connector/utils'`    |
 
-## B2. Update dependency and postbuild
+## B2. Update the dependency and move the pipeline
 
 Set `"rosey-cloudcannon-connector": "^2.0.0"` in `package.json` and reinstall.
 
-Replace the postbuild:
+Delete the v1 commands from `.cloudcannon/postbuild`:
 
 ```bash
-# v1
 npx rosey-cloudcannon-connector tag --source dist
 npx rosey generate --source dist
 npx rosey-cloudcannon-connector generate
@@ -35,15 +34,9 @@ mv ./dist ./untranslated_site
 npx rosey build --source untranslated_site --dest dist --default-language-at-root
 ```
 
-```bash
-# v2
-npx rosey generate --source dist
-npx rosey-cloudcannon-connector write-locales --source rosey --dest dist
-mv ./dist ./_untranslated_site
-npx rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions "\.(html?)$"
-```
+Then add the v2 pipeline to the `build` script, as in [setup.md Phase 4](setup.md#phase-4-make-the-site-rosey-ready-the-pipeline).
 
-Changes: drop `tag` (no more auto-tagger); replace `generate` with `write-locales`; add `--exclusions "\.(html?)$"`; add `--default-language en`; underscore-prefix the untranslated dir. Keep any non-RCC commands (Bookshop, Pagefind) in place.
+Changes: drop `tag` (no more auto-tagger); replace `generate` with `write-locales`; add `--exclusions "\.(html?)$"`; add `--default-language en`; underscore-prefix the untranslated dir. Pagefind and any other step that reads the built HTML move to the end of `build`; `npx @bookshop/generate` stays in the hook.
 
 > **Preserve the existing URL layout.** Match `--default-language-at-root` to whatever the v1 build used — the v1 example above keeps it, so the default language stays at root. Only drop the flag if the user deliberately wants to switch to all-languages-prefixed (Phase 1 step 5), which moves the default language to `/{defaultLang}/*`, adds a root redirect, and requires prefixing every collection `url` (Phase 5e) — a URL change that breaks inbound links, so confirm it first.
 
@@ -51,7 +44,7 @@ Changes: drop `tag` (no more auto-tagger); replace `generate` with `write-locale
 
 ## B3. Update CloudCannon config
 
-Remove the `collections_config.translations` entry (pointed at `rcc.yaml` / `translations/**`). Add `data_config` entries per locale (`locales_{code}`, same codes as the v1 `rcc.yaml`). Optionally add the browsable `locales` collection (see main Phase 5d). Update `collection_groups` to reference `locales` instead of `translations`.
+Remove the `collections_config.translations` entry (pointed at `rcc.yaml` / `translations/**`). Add `data_config` entries per locale (`locales_{code}`, same codes as the v1 `rcc.yaml`). Remove `translations` from `collection_groups`. For keys with no on-page editor, add translation fields (see main Phase 5d) rather than a collection of the locale files.
 
 ## B4. Add the client-side script and boundary
 
@@ -114,7 +107,7 @@ for (const key of Object.keys(locale))
   if (locale[key]._base_original === undefined) delete locale[key];
 ```
 
-Then remove `--keep-unused` from the postbuild so future builds clean up stale keys normally.
+Then remove `--keep-unused` from `rosey:locales` so future builds clean up stale keys normally.
 
 ## B9. Verify
 

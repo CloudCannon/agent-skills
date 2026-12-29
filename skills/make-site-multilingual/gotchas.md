@@ -8,7 +8,7 @@ Preventative one-line rules for Rosey/RCC sites. Symptom-driven diagnosis lives 
 
 - **Rosey operates on built HTML.** It doesn't see source files, markdown, or frontmatter directly — only the rendered output.
 - **Almost every multilingual bug renders correctly in the default language.** Rosey doesn't inject at `/`, so verification there proves almost nothing. Always read a `/{locale}/` page (Phase 6 step 7).
-- **`--default-language-at-root` is a decision, not a default — ask.** Present (default at root): existing URLs stay, no collection-URL changes. Omitted (all languages prefixed): the default language moves to `/{defaultLang}/*`, `/` serves a generated redirect page, and every visitor-facing collection `url` needs the `/{defaultLang}/` prefix (Phase 5e). The choice must be identical in `.cloudcannon/postbuild`, Phase 6's manual test, and Appendix B — a mismatch silently builds the wrong URL layout.
+- **`--default-language-at-root` is a decision, not a default — ask.** Present (default at root): existing URLs stay, no collection-URL changes. Omitted (all languages prefixed): the default language moves to `/{defaultLang}/*`, `/` serves a generated redirect page, and every visitor-facing collection `url` needs the `/{defaultLang}/` prefix (Phase 5e). The choice must be identical in the `rosey:build` script, the collection `url`s, and Appendix B — a mismatch silently builds the wrong URL layout.
 - **`rosey build` relocates the default language; your routes must not.** Adding the `{defaultLang}` prefix to your own routes or permalinks in all-languages-prefixed mode gives `/en/en/*` (Phase 1 step 5).
 - **All-languages-prefixed: the root `index.html` is a redirect, not a page.** Don't tag it with `data-rosey` or treat it as a content page — Rosey generates it, and it's overwritten each build.
 - **All-languages-prefixed: collection URLs must move too.** CloudCannon reads a collection's `url` to open the Visual Editor; if the pages moved to `/{defaultLang}/` but the `url` still says `/[slug]/`, editing opens the redirect page and breaks.
@@ -17,7 +17,7 @@ Preventative one-line rules for Rosey/RCC sites. Symptom-driven diagnosis lives 
 - **Key collisions.** Two pages with the same `data-rosey-root` and same element keys collide. Use unique roots derived from the template's source identity ([§3e](tagging.md#3e-derive-the-root-from-the-templates-source-identity)).
 - **`ns` appends, `root` replaces.** `data-rosey-root=""` resets the namespace entirely — that's what makes a value global, and what legitimately produces keys with no `:` in them ([§3b](tagging.md#3b-add-data-rosey-ns-for-component-namespacing)).
 - **Nav/footer use `data-rosey-ns`, not `data-rosey-root`** — they sit outside `<main>`. Rosey dedups identical keys across pages automatically. Shared chrome _inside_ `<main>` is the opposite case and needs a root ([§3d](tagging.md#shared-chrome-inside-main-needs-its-own-root)).
-- **Nav/footer links use content-as-key** — see [§3g](tagging.md#choosing-a-namespace-strategy) for the strategy and its rename trade-off. For multi-level navs, add a `data-rosey-ns` of the slugified parent text to avoid collisions.
+- **Nav/footer links are keyed by a stable ID, never their text** — a text key loses its translation when the English changes ([§3g](tagging.md#key-data-file-arrays-by-a-stable-id)).
 - **Duplicate desktop/mobile nav share one key.** Both instances can use the same `data-rosey` key; Rosey records multiple occurrences and gives both the same translation — the desired behavior.
 - **Put rosey attributes inside each looped item's component ([§3g](tagging.md#3g-namespacing-arrays-and-page-builder-blocks)).** On the loop wrapper, they go stale/duplicated when CloudCannon clones an item on add/reorder, breaking new-item translation and stale detection. Structural wrappers get no namespace at all.
 - **Stale translation detection.** When `original` ≠ `_base_original`, the RCC shows an amber dashed border and warning badge. Editors update the translation or click "Mark as reviewed".
@@ -30,7 +30,7 @@ Preventative one-line rules for Rosey/RCC sites. Symptom-driven diagnosis lives 
 - **Rosey 2.3.10 decodes one level of HTML entities in values containing markup.** A keyed body with code samples (`&lt;head&gt;`) breaks on every locale page. Don't key elements that contain escaped markup ([troubleshooting](troubleshooting.md#code-samples-break-on-locale-pages)).
 - **Rosey copies the head verbatim onto generated pages and writes no sitemap.** Canonical, `og:url` and alias redirects keep the default-language URL until the Phase 4 fix script runs.
 - **Import the RCC from `/_rcc/client.mjs`** unless the framework bundles the layout's scripts. A bare package import never resolves in the browser on Hugo, Eleventy or Jekyll (Phase 5a).
-- **Suppress `data-rosey` on frontmatter-driven fields in shared split-by-directory templates**, or Rosey overwrites the natively-translated content.
+- **Suppress `data-rosey` on frontmatter-driven fields in shared split-by-directory templates, and keep it off components rendered inside the body**, or Rosey overwrites the natively-translated content. Rosey has no way to skip a whole subtree (Phase 8 step 8).
 - **Split-by-directory slugs come from the filename, never the translated title** — one URL path per post across every locale (Phase 8 step 3).
 - **Scope every content query to one locale once per-locale directories exist** — ambient queries build fine and quietly mix languages (Phase 8 step 6).
 
@@ -43,7 +43,7 @@ Preventative one-line rules for Rosey/RCC sites. Symptom-driven diagnosis lives 
 - **Sanitise `.` to `_` in keys derived from `data-prop`** — a dotted key renders correctly and silently drops every Visual Editor save ([§3f](tagging.md#sanitise-dots-out-of-derived-keys-rcc-layer)).
 - **Per-instance opt-out** — `data-rosey={false}` (JSX) or a template conditional for values that shouldn't be translated.
 - **Non-editable components need explicit `data-rosey`** — with no `data-prop`, auto-derive produces nothing.
-- **Rich-text body content: tag the region element itself** (the element carrying `data-prop="@content"`), not a wrapper around the region, and not the blocks inside it ([§3c](tagging.md#3c-add-data-rosey-to-translatable-elements)).
+- **Rich-text regions: tag the region element itself**, not a wrapper around the region, and not the blocks inside it ([§3c](tagging.md#3c-add-data-rosey-to-translatable-elements)). Article bodies are split by directory instead ([Phase 8](setup.md#phase-8-split-by-directory-for-body-content-optional)).
 - **Markdown regions need a matching `data-type` and a rich bound input**, or they are permanently stale and their formatting is uneditable ([§3c](tagging.md#markdown-regions-need-a-matching-data-type-and-a-rich-bound-input-rcc-layer)).
 
 ## SSG-specific gotchas

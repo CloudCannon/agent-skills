@@ -17,7 +17,7 @@
 // (<listing>/page/N/) whose listing the SSG built in the locale itself, and
 // removes the hreflang links pointing at them. Rosey builds those from the
 // default-language listing, so they list default-language posts and nothing
-// links to them.
+// links to them. Pass --pager-segment "" for <listing>/N/.
 //
 // Usage:
 //   node fix-rosey-pages.mjs --source _untranslated_site --dest dist --locales fr,de [--pager-segment page]
@@ -42,7 +42,11 @@ if (!values.source || !values.dest || !values.locales) {
 }
 
 const pagerSegment = values["pager-segment"];
-const pagerRe = pagerSegment ? new RegExp(`^(.*?)${pagerSegment}/\\d+/index\\.html$`) : null;
+// An empty segment matches <listing>/N/.
+const pagerRe =
+	pagerSegment === undefined
+		? null
+		: new RegExp(`^((?:.*/)?)${pagerSegment ? `${pagerSegment}/` : ""}\\d+/index\\.html$`);
 
 function htmlFiles(dir) {
 	if (!fs.existsSync(dir)) return [];

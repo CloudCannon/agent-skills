@@ -95,7 +95,7 @@ Read the task file. It contains:
 
 **Translate in namespace-grouped batches**, not one entry at a time in isolation — group all `nav:*` together, all `index:hero:*` together, etc. This gives natural context and consistent results.
 
-**Match tone and register** using `_meta.tone_examples`: formal vs informal address (vous/tu, Sie/du, usted/tú), and terminology consistency (if "Sign up" is already "S'inscrire", don't switch to "Créer un compte").
+**Match tone and register** using `_meta.tone_examples`: formal vs informal address (vous/tu, Sie/du, usted/tú), and terminology consistency (if "Sign up" is already "S'inscrire", don't switch to "Créer un compte"). **When `_meta.tone_examples` is empty** (a new locale), ask the user which register to use before translating.
 
 **Intentional non-translations.** Brand names ("CloudCannon"), product names ("Rosey"), proper nouns, technical terms, URLs, email addresses, and code snippets stay identical — set `value` equal to `original`. The merge records each one in `rosey/translate-site-keep.json`, so later runs count it as done until its original changes; commit that file with the locale files. Signals: the key contains `brand`/`name`/`logo`/`copyright`, or the value is a single proper noun/trademark/URL/code. When in doubt, translate — a reviewer can revert one entry more easily than spot a missing translation.
 

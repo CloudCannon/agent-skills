@@ -106,7 +106,7 @@ Seed `_uuid` into existing content first, nested items included ([§3g](../taggi
 + <a href="{{ print ("tags/" | relURL) (urlize .) "/" }}">
 ```
 
-`.Permalink | relURL` is already root-relative. Links in `<head>` (canonical, `og:url`) are fixed by the postbuild script instead (Phase 4).
+`.Permalink | relURL` is already root-relative. Links in `<head>` (canonical, `og:url`) are fixed by the fix script instead (Phase 4).
 
 ### Head
 
@@ -141,7 +141,7 @@ Callers pass `"rosey_alt" "hero_image_alt"` where the alt is translatable; logos
 
 ### RCC import
 
-Hugo doesn't bundle browser JavaScript, so use the `/_rcc/client.mjs` form from [Phase 5a](../setup.md#5a-import-the-rcc-in-the-root-layout), in `baseof.html`, with `install-client` in the postbuild.
+Hugo doesn't bundle browser JavaScript, so use the `/_rcc/client.mjs` form from [Phase 5a](../setup.md#5a-import-the-rcc-in-the-root-layout), in `baseof.html`, with `install-client` in the build.
 
 ### Hugo 0.166 template notes
 
@@ -155,21 +155,21 @@ Hugo doesn't bundle browser JavaScript, so use the `/_rcc/client.mjs` form from 
 
 C is `setup.md` as written, plus the rules above. There are no Hugo languages: Hugo builds one English site and `rosey build` makes every `/fr/` page.
 
-| Phase | Hugo specifics                                                                                                                                                                             |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1     | The output directory is `publishDir` (default `public/`). Confirm there is no `languages` block — if there is, go back to [Choose a setup](#choose-a-setup)                                |
-| 2     | `npx rosey-cloudcannon-connector init --yes --locales fr --build-dir public`                                                                                                               |
-| 3     | [Root derivation](#root-derivation); `<html lang="en">`; nav and footer usually render `data/` files, so tag them with content-as-key ([§3g](../tagging.md#choosing-a-namespace-strategy)) |
-| 4     | Add the fix script line, after `rosey build`                                                                                                                                               |
-| 5     | [RCC import](#rcc-import); `data-rcc` around header, `<main>` and footer in `baseof.html`                                                                                                  |
-| 8     | Not used. Body content is keyed like everything else; if the user wants it as separate files per language, that is setup B                                                                 |
-| 9     | [Locale picker](#visitor-facing-locale-picker)                                                                                                                                             |
+| Phase | Hugo specifics                                                                                                                                                                                     |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | The output directory is `publishDir` (default `public/`). Confirm there is no `languages` block — if there is, go back to [Choose a setup](#choose-a-setup)                                        |
+| 2     | `npx rosey-cloudcannon-connector init --yes --locales fr --build-dir public`                                                                                                                       |
+| 3     | [Root derivation](#root-derivation); `<html lang="en">`; nav and footer usually render `data/` files, so key their items by a stable ID ([§3g](../tagging.md#key-data-file-arrays-by-a-stable-id)) |
+| 4     | `hugo --cleanDestinationDir` in `build`; add the fix script after `rosey:build`                                                                                                                    |
+| 5     | [RCC import](#rcc-import); `data-rcc` around header, `<main>` and footer in `baseof.html`                                                                                                          |
+| 8     | Not used. Body content is keyed like everything else; if the user wants it as separate files per language, that is setup B                                                                         |
+| 9     | [Locale picker](#visitor-facing-locale-picker)                                                                                                                                                     |
 
 **Rosey-generated pages render the template once, in English.** So anything Hugo formats at render time stays English on `/fr/`: dates (`March 7, 2022`), reading time, `humanize`d labels. Key the words (`minutes`). Key each whole formatted date by its ISO date, so each language can order day, month and year its own way (`6 mai 2025`, `6. Mai 2025`); keying only the month name gives `mai 6, 2025`:
 
 ```go-html-template
-<time datetime="{{ .Date.Format "2006-01-02" }}">
-  <span data-rosey-root="dates" data-rosey="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "January 2, 2006" }}</span>
+<time datetime="{{ .Date.Format "2006-01-02" }}" data-rosey-root="dates">
+  <span data-rosey="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "January 2, 2006" }}</span>
 </time>
 ```
 
@@ -242,16 +242,12 @@ params:
 - **Paginated pages:** on `/blog/page/2/`, `.RelPermalink` is the listing's URL, so the picker links to page 1 of the other language. Acceptable for most sites; fix it in the client-side script below if not.
 - **If the nav is an editable component** that CloudCannon re-renders, guard the call: `{{ if not site.Params.ENV_CLIENT }}{{ partial "locale-picker.html" page }}{{ end }}`. Pass `page`, because the component's context is its data.
 
-Add the Phase 9 client-side script, which highlights the active locale and hides the picker in the Visual Editor. It selects the picker by `data-locale-picker`, so the `aria-label` can be translated with `data-rosey-attrs-explicit`:
+Add the Phase 9 CSS rule that hides the picker in the Visual Editor, and the script that highlights the active locale:
 
 ```html
 <script>
-  if (window.inEditorMode) {
-    document.querySelectorAll("nav[data-locale-picker]").forEach(function (nav) {
-      nav.style.display = "none";
-    });
-  } else {
-    document.querySelectorAll("nav[data-locale-picker] a").forEach(function (link) {
+  if (!window.inEditorMode) {
+    document.querySelectorAll("[data-locale-picker] a").forEach(function (link) {
       link.classList.toggle("active", link.pathname === window.location.pathname);
     });
   }
@@ -266,7 +262,7 @@ Add the Phase 9 client-side script, which highlights the active locale and hides
 - **Render-time formatting stays English** on Rosey-generated pages: dates, `humanize`, reading time.
 - **Listing items need their own root** from `.Path`, or every listing re-keys every post title.
 - **`markdownify` drops `<p>`** from a single paragraph; check in the Visual Editor that such a `block` region isn't permanently out of date.
-- **Local re-runs need a clean output folder.** Hugo doesn't empty `public/`, so the last postbuild's `/fr/` pages survive the next `hugo` build, and Rosey treats them as Hugo-built locale pages and stops updating them. Build with `--cleanDestinationDir` (CloudCannon builds start clean).
+- **Local re-runs need a clean output folder.** Hugo doesn't empty `public/`, so the last build's `/fr/` pages survive the next `hugo` build, and Rosey treats them as Hugo-built locale pages and stops updating them. Build with `--cleanDestinationDir` (CloudCannon builds start clean).
 - **The canonical points at English** on every Rosey-generated page until the Phase 4 fix script runs.
 - **Embedded templates** (`opengraph.html` and friends) can't be tagged. Copy them into `layouts/` first.
 - **The system Hugo may be too old.** Sites using `hugo.Data` or `hugo.Sites` need a recent Hugo; check the version before blaming a template.

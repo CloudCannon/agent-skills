@@ -36,6 +36,7 @@ Convert existing data into Rosey's locale JSON format (`rosey/locales/{code}.jso
 - **Nested JSON**: flatten using `:` as the separator.
 - **`.po` / `.yaml`**: extract msgid/msgstr or key/value pairs.
 - **Duplicated content files** (`/en/about.md`, `/fr/about.md`): compare field by field; map each translatable field to a Rosey key based on page slug + field name.
+- **Per-locale entries exported from a headless CMS:** convert each locale with the migration's own content converter, then map each key to its field through the migrated content file: `_uuid` and block order for page-builder blocks, the SEO fields for head keys, a hand-written map for UI strings. Matching by text is ambiguous (a title equal to its meta title, one English string with two translations), so use "the exported English equals the key's `original`" only as a check on the field mapping.
 
 For large sites, write a one-off Node script that reads the old files and emits Rosey-format locale JSON. **The key mapping is the hard part** — Rosey keys come from the `data-rosey`/`data-rosey-ns`/`data-rosey-root` attributes you'll add, so decide your naming scheme ([tagging.md](tagging.md)) before finalizing the mapping.
 
@@ -59,7 +60,7 @@ Run the main workflow (Phases 2–6). Fastest: `npx rosey-cloudcannon-connector 
 
 ## A5. Import extracted translations
 
-After `write-locales` generates the locale files, merge your Phase A2 translations in: for each key that matches a key Rosey generated in `base.json`, set the `value`. Keys that don't match need manual review — the naming scheme differs. (During this remap, `write-locales --keep-unused` can preserve old keys until you've copied their values across.)
+After `write-locales` generates the locale files, merge your Phase A2 translations in: for each key that matches a key Rosey generated in `base.json`, set the `value`. **Only set a non-empty translation**, and leave every other entry as `write-locales` wrote it: an empty `value` renders nothing on the page, and [`translate-site`](../translate-site/SKILL.md) treats it as translated. Keys with translation fields (Phase 5d) take their translations in the fields, not the locale file. Keys that don't match need manual review — the naming scheme differs. (During this remap, `write-locales --keep-unused` can preserve old keys until you've copied their values across.)
 
 ## A6. Verify
 

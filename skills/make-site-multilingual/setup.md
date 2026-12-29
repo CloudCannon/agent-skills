@@ -31,15 +31,24 @@ Before touching code, understand what needs to be translated.
 
    **MUST NOT add the default-language prefix in your own routes or permalinks.** In all-languages-prefixed mode the SSG still builds the default language at the **root**; `rosey build` is what relocates it to `/{defaultLang}/` and leaves a redirect behind. Prefix it yourself and you get `/en/en/about/`. The only SSG routes that legitimately carry a locale prefix are per-locale split-by-directory collections (Phase 8).
 
-   Record the choice. It feeds the postbuild command (Phase 4), the CloudCannon collection URLs (Phase 5e), verification (Phase 6), and the locale picker (Phase 9). The rest of this skill uses **`{defaultLang}`** to mean the actual default-language code (e.g. `en`) wherever the prefix appears.
+   Record the choice. It feeds the `rosey:build` script (Phase 4), the CloudCannon collection URLs (Phase 5e), verification (Phase 6), and the locale picker (Phase 9). The rest of this skill uses **`{defaultLang}`** to mean the actual default-language code (e.g. `en`) wherever the prefix appears.
 
 6. **Detect Bookshop (most sites don't use it).** Look for `bookshop.config.cjs`, a `_bookshop/` or `component-library/bookshop/` directory, `{% bookshop %}` tags, or `_bookshop_name` in content files. If none are found, **skip all Bookshop-specific notes** throughout this skill. Bookshop is a legacy component framework — most CloudCannon sites use editable regions instead.
 
 7. **Hugo: choose a setup before Phase 2.** Hugo has its own multilingual system, and one of the three setups doesn't use Rosey at all — see [hugo/overview.md § Choose a setup](hugo/overview.md#choose-a-setup).
 
+8. **List pages that stay in the default language,** such as a component library or developer docs section. Rosey copies them into every locale, and any key on them lands in `base.json`. Leave their body untagged; components inside it carry no keys anyway ([§3c](tagging.md#3c-add-data-rosey-to-translatable-elements)). Where such a page renders page-builder blocks, have the block render loop pass a no-keys flag that each block, and the components it renders, honour by omitting `data-rosey`.
+
+9. **(RCC layer) List the keys editors can't reach on the page.** Each needs translation fields (Phase 5d), so size that work now:
+   - head text, and anything outside the `data-rcc` boundary (Phase 5b)
+   - keys set only through `data-rosey-attrs-explicit`: `aria-label`, alt text
+   - text that shows only on pages where the locale switcher is hidden (Phase 8)
+
+10. **Count object arrays whose items render inline** in the parent component. Each item type needs its own registered component, and `_uuid` in its structure and schema, before its keys are stable ([§3g](tagging.md#3g-namespacing-arrays-and-page-builder-blocks)). Count them now, so the refactor is sized before Phase 3.
+
 ## Phase 2: Install dependencies
 
-**Fastest path (recommended for agents):** run the setup wizard non-interactively. It handles installation, the postbuild pipeline, and CloudCannon config in one command with no prompts:
+**Fastest path (recommended for agents):** run the setup wizard non-interactively. It handles installation, the build scripts, and CloudCannon config in one command with no prompts:
 
 ```bash
 npx rosey-cloudcannon-connector init --yes --locales fr,de
@@ -53,17 +62,16 @@ npx rosey-cloudcannon-connector init --yes \
   --default-language en \
   --build-dir dist \
   --rosey-dir rosey \
-  --content-at-root \
-  --collection
+  --content-at-root
 ```
 
-The manual steps below (Phases 3–4) are still needed for tagging templates. `init` writes the postbuild (Phase 4) and the CloudCannon config (Phases 5c–5d). It only prints the rest — the RCC import (5a), the snapshot boundary (5b) and the sync path (5f) — so do those yourself. Then tag (Phase 3) and verify (Phase 6).
+The manual steps below (Phases 3–4) are still needed for tagging templates. `init` writes the build scripts (Phase 4) and the `data_config` entries (Phase 5c). It only prints the rest — the RCC import (5a), the snapshot boundary (5b) and the sync path (5f) — so do those yourself. Then tag (Phase 3) and verify (Phase 6).
 
 > **Re-read the config `init` rewrote.** Its `source`-removal pass doesn't reach every `source`-relative path — confirm each one moved before relying on it. See the [`source` gotcha](troubleshooting.md#cloudcannon-cant-reach-roseylocales).
 
-> **Fix the postbuild `init` wrote.** Add `rm -rf ./_untranslated_site` before its `mv` (without it, a second local run moves the build _into_ the old copy and Rosey rebuilds from stale HTML). Add [Phase 4's fix script](#fix-the-head-and-sitemap-on-generated-pages) if the layout emits a canonical or `og:url`, and a sitemap step if the user wants translated pages in the sitemap. If the postbuild already had steps, check their order ([Phase 4](#existing-postbuild-steps)).
+> **Finish the scripts `init` wrote.** Put them through [Phase 4](#phase-4-make-the-site-rosey-ready-the-pipeline): empty the output folder at the start of `build`, move any step that reads the built HTML after `npm run rosey`, and add the [fix script](#fix-the-head-and-sitemap-on-generated-pages) if the layout emits a canonical or `og:url`, and a sitemap step if the user wants translated pages in the sitemap.
 
-> **Reconcile the URL-structure choice (Phase 1 step 5).** `init` writes a postbuild that serves the default language at root (`--default-language-at-root`). If the user chose **all languages prefixed**, remove that flag from `.cloudcannon/postbuild` and add the `/{defaultLang}/` prefix to collection URLs (Phase 5e) before the first build.
+> **Reconcile the URL-structure choice (Phase 1 step 5).** `init` serves the default language at root (`--default-language-at-root`). If the user chose **all languages prefixed**, pass `--no-content-at-root`, or remove that flag from `rosey:build`, and add the `/{defaultLang}/` prefix to collection URLs (Phase 5e) before the first build.
 
 **Interactive mode** (if a human is running it):
 
@@ -105,37 +113,49 @@ npm install rosey-cloudcannon-connector
 
 ## Phase 4: Make the site Rosey-ready (the pipeline)
 
-This is the required core: a postbuild pipeline that generates locale files and builds translated copies of the site. If you ran `init`, most of this is already in `.cloudcannon/postbuild` — compare it with the block below.
+This is the required core: build steps that generate locale files and write translated copies of the site. If you ran `init`, most of this is already in `package.json` — compare it with the block below.
 
-Create/update `.cloudcannon/postbuild` (adjust `--source dist` to your build output dir). `--locales fr,de` on `write-locales` names the locale files it creates and updates; without it, later runs auto-detect the files already in `rosey/locales/`. `rosey build` publishes every file in `rosey/locales/`, so a locale is held back (Phase 1 step 4) by never creating its file. Keep the flag, so the postbuild lists the published locales:
+**Chain the pipeline onto the `build` script**, so a local build and a CloudCannon build give the same site. Adjust `dist` to your build output dir and `astro build` to the site's own build command, and use the site's package manager for the nested calls:
 
-```bash
-#!/usr/bin/env bash
-
-npx rosey generate --source dist
-npx rosey-cloudcannon-connector write-locales --source rosey --dest dist --locales fr,de
-npx rosey-cloudcannon-connector install-client --dest dist
-rm -rf ./_untranslated_site
-mv ./dist ./_untranslated_site
-npx rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions "\.(html?)$"
+```json
+{
+  "scripts": {
+    "build": "astro build && npm run rosey",
+    "rosey": "npm run rosey:generate && npm run rosey:locales && npm run rosey:client && npm run rosey:build",
+    "rosey:generate": "rosey generate --source dist",
+    "rosey:locales": "rosey-cloudcannon-connector write-locales --source rosey --dest dist --locales fr,de",
+    "rosey:client": "rosey-cloudcannon-connector install-client --dest dist",
+    "rosey:build": "rm -rf _untranslated_site && mv dist _untranslated_site && rosey build --source _untranslated_site --dest dist --default-language en --default-language-at-root --exclusions \"\\.(html?)$\""
+  }
+}
 ```
 
-**MUST NOT add `set -e` or other shell options.** CloudCannon sources the postbuild, so they leak into its runner.
+`--locales fr,de` on `write-locales` names the locale files it creates and updates; without it, later runs auto-detect the files already in `rosey/locales/`. `rosey build` publishes every file in `rosey/locales/`, so a locale is held back (Phase 1 step 4) by never creating its file. Keep the flag, so the script lists the published locales.
+
+**MUST empty the output folder at the start of `build` when the SSG doesn't.** Astro does. On Hugo use `hugo --cleanDestinationDir`; on Eleventy, `rm -rf _site && eleventy`.
+**Why:** otherwise the last run's `/{locale}/` pages survive the SSG build, `rosey build` treats them as SSG-built locale pages, and your changes never reach them.
+
+**MUST check that CloudCannon's build command is `npm run build`** (or the package manager's equivalent), in the site settings and in `.cloudcannon/initial-site-settings.json`. An SSG command on its own (`astro build`) skips Rosey, and the site publishes with no translations. See [build-commands.md](../cloudcannon-configuration/build-commands.md).
 
 **Add `_untranslated_site/` to `.gitignore`.** The pipeline leaves it behind on local runs.
 
-### Existing postbuild steps
+### Existing hooks and build steps
 
-**MUST run anything that reads the built HTML after `rosey build`** (and after the fix script): a search indexer like Pagefind, a link checker, a sitemap generator. `init` appends the Rosey steps after whatever the postbuild already had, so an existing `npx pagefind --site dist` ends up indexing the default language only. Move it to the end; Pagefind then indexes each language by `<html lang>`.
+**MUST move Rosey steps out of `.cloudcannon/postbuild`** if the site has them, deleting them from the hook in the same change, and the file once it's empty.
+**Why:** CloudCannon runs the hook after the build script, so Rosey would run again on the site it has just translated.
 
-Steps that change the HTML Rosey should read (minifying, injecting markup) stay before `rosey generate`.
+- **Keep a hook only when the user asks for one,** or for `npx @bookshop/generate`, which needs a file CloudCannon writes after the build command ([build-commands.md § `.cloudcannon/` hook files](../cloudcannon-configuration/build-commands.md#cloudcannon-hook-files)).
+
+**MUST run anything that reads the built HTML after `npm run rosey`**: a search indexer like Pagefind, a link checker, a sitemap generator. In `astro build && pagefind --site dist && npm run rosey`, Pagefind indexes the default language only. Put it last; Pagefind then indexes each language by `<html lang>`.
+
+Steps that change the HTML Rosey should read (minifying, injecting markup) stay before `npm run rosey`.
 
 **The `--default-language-at-root` flag encodes the Phase 1 step 5 choice:**
 
 - **Default at root** (flag **present**, as above) — default-language pages stay at `/about/`; other locales build at `/{locale}/about/`.
-- **All languages prefixed** (flag **omitted**) — the last line becomes:
-  ```bash
-  npx rosey build --source _untranslated_site --dest dist --default-language en --exclusions "\.(html?)$"
+- **All languages prefixed** (flag **omitted**) — `rosey:build` becomes:
+  ```json
+  "rosey:build": "rm -rf _untranslated_site && mv dist _untranslated_site && rosey build --source _untranslated_site --dest dist --default-language en --exclusions \"\\.(html?)$\""
   ```
   Now `rosey build` **relocates** the default language to `/en/about/`, alongside `/fr/about/`, and generates a locale-detecting **redirect page at the root `index.html`**. Your SSG still builds it at the root — don't prefix your own routes (Phase 1 step 5). If you chose this mode, also prefix collection URLs (Phase 5e).
 
@@ -155,11 +175,11 @@ What each step does:
 
 `rosey build` rewrites the same things on every page in a locale directory, whether it generated the page or the SSG built it (Phase 8):
 
-| Rewritten                                                                       | Left as-is                                                                                     |
-| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `<a href>` starting with `/` (`/about/` → `/fr/about/`)                         | Absolute (`https://example.com/about/`) and relative (`about/`) hrefs                          |
-| `<html lang>`; adds `<meta http-equiv="content-language">` and `hreflang` links | Hrefs with a file extension other than `.html` (`/feed.xml`), and `data-rosey-ignore` links    |
-| Text and attributes tagged with `data-rosey`                                    | `<link rel="canonical">`, `og:url`, `<meta http-equiv="refresh">` redirects, and `sitemap.xml` |
+| Rewritten                                                                       | Left as-is                                                                                                  |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `<a href>` starting with `/` (`/about/` → `/fr/about/`)                         | Absolute (`https://example.com/about/`) and relative (`about/`) hrefs                                       |
+| `<html lang>`; adds `<meta http-equiv="content-language">` and `hreflang` links | Hrefs with a file extension other than `.html` (`/feed.xml`), and `data-rosey-ignore` links                 |
+| Text and attributes tagged with `data-rosey`                                    | `<link rel="canonical">`, `og:url`, `og:locale`, `<meta http-equiv="refresh">` redirects, and `sitemap.xml` |
 
 `--base-url https://example.com` makes Rosey's `hreflang` hrefs absolute; it changes nothing else. Pass it with the production URL: search engines expect absolute `hreflang` URLs.
 
@@ -167,17 +187,21 @@ What each step does:
 
 ### Fix the head and sitemap on generated pages
 
-**MUST add the fix script when the layout emits a canonical or `og:url`.** Copy [`scripts/fix-rosey-pages.mjs`](scripts/fix-rosey-pages.mjs) into `.cloudcannon/` and add it after `rosey build`:
+**MUST add the fix script when the layout emits a canonical or `og:url`.** Copy [`scripts/fix-rosey-pages.mjs`](scripts/fix-rosey-pages.mjs) into `.cloudcannon/` and add it to the end of the `rosey` chain, after `rosey:build`:
 
-```bash
-node .cloudcannon/fix-rosey-pages.mjs --source _untranslated_site --dest dist --locales fr,de
+```json
+"rosey:fix-pages": "node .cloudcannon/fix-rosey-pages.mjs --source _untranslated_site --dest dist --locales fr,de"
 ```
 
 **Why:** every page Rosey generates is a copy of the default-language page, head included. Without the fix, each `/fr/` page declares the English URL as its canonical, which tells search engines not to index it.
 
 The script only touches pages Rosey generated. It localizes a canonical or `og:url` that points at the page's own default-language URL (a canonical set to another site is left alone) and points alias redirects at the locale copy. It covers default-language-at-root mode only.
 
-**Sitemaps: ask the user** whether translated pages should be listed in the sitemap. Rosey writes none, so without this no page Rosey generated appears in any sitemap. If they do, add a step to the postbuild for this site. First read how the build writes its sitemaps: one file or several, an index file pointing at others, one per language, absolute or root-relative URLs, alternate-language links per entry. Then the step:
+**Listings paginated as `<listing>/N/`** (Astro's `paginate()`): pass `--pager-segment ""` so the script also removes generated listing pages that the SSG built in the locale itself. The SSG file says which pattern it uses.
+
+**`og:locale` stays in the default language** on every locale page. Give it one key with `data-rosey-attrs-explicit`, and emit each locale's code from the site's locale config with `data-rosey-value-attrs` ([translation-fields.md](translation-fields.md#emit-the-values-on-the-keyed-element)). It needs no editor field.
+
+**Sitemaps: ask the user** whether translated pages should be listed in the sitemap. Rosey writes none, so without this no page Rosey generated appears in any sitemap. If they do, add a step to the `rosey` chain for this site. First read how the build writes its sitemaps: one file or several, an index file pointing at others, one per language, absolute or root-relative URLs, alternate-language links per entry. Then the step:
 
 - **MUST run after `rosey build`** and the fix script, against the final output directory.
 - **MUST add a locale page only when its default-language page is already listed,** so pages the build left out (drafts, `noindex`, utility pages) stay out.
@@ -186,19 +210,18 @@ The script only touches pages Rosey generated. It localizes a canonical or `og:u
 
 Running a sitemap generator over the final output after `rosey build` does the same job, if the site would rather replace its SSG's sitemap.
 
-> **Not on CloudCannon?** The `.cloudcannon/postbuild` filename is a CloudCannon convention, but the four commands are plain shell — run them in any CI step or build hook. `write-locales` and `rosey build` don't require CloudCannon.
-
 ### Adding a locale later
 
 A locale held back in Phase 1 step 4 goes live by adding it everywhere the first ones are listed:
 
-- [ ] `--locales` on `write-locales` in the postbuild (`fr,de`). Keep the flag there: it is the list of published locales
-- [ ] `--locales` on the fix script, if the postbuild runs it
+- [ ] `--locales` on `write-locales` in `rosey:locales` (`fr,de`). Keep the flag there: it is the list of published locales
+- [ ] `--locales` on the fix script, if the site runs it
 - [ ] `data_config: locales_de` (Phase 5c)
+- [ ] A field per `translations` object, and in the structure values that hold one (Phase 5d)
 - [ ] The locale picker's locale list (Phase 9), and any locale config the templates read (`data-rcc-exclude` lists, Phase 8)
 - [ ] The SSG's own language config, for per-locale content directories (Phase 8)
 
-Then build, run the postbuild, and translate the new locale file with [`translate-site`](../translate-site/SKILL.md).
+Then build, and translate the new locale file with [`translate-site`](../translate-site/SKILL.md).
 
 ## Phase 5: Add the RCC + CloudCannon layer (optional)
 
@@ -254,35 +277,11 @@ data_config:
 
 This is what the RCC's JS API reads to bind inline editors to locale data.
 
-### 5d. (Optional) Expose locales as a browsable collection
+### 5d. Give keys with no on-page editor translation fields
 
-For translations that don't appear visually on a page (HTML attributes, `<head>` values, alt text) or for bulk editing, expose the locale files as a CloudCannon collection:
+Head text, attribute-only keys and text the RCC can't reach have no inline editor. Give each one translation fields beside its English counterpart, and merge them during the build: [translation-fields.md](translation-fields.md).
 
-```yaml
-collections_config:
-  locales:
-    path: rosey/locales
-    name: Locales
-    icon: translate
-    disable_add: true
-    disable_add_folder: true
-    disable_file_actions: true
-    _inputs:
-      value:
-        type: html
-        label: Translation
-        cascade: true
-      original:
-        hidden: true
-        cascade: true
-      _base_original:
-        disabled: true
-        cascade: true
-```
-
-`data_config` exposes data for programmatic use (the RCC's API, select inputs); `collections_config` is what gives editors a browsable sidebar interface. They're independent.
-
-**If the config has `collection_groups`, add `locales` to a group.** A collection missing from the groups doesn't appear in the sidebar, and `init` doesn't add it.
+Don't add a collection for `rosey/locales/`. The RCC reads the locale files through `data_config` (5c), and the raw files make a poor editing interface.
 
 ### 5e. Prefix collection URLs (all-languages-prefixed mode only)
 
@@ -307,30 +306,24 @@ collections_config:
 ```
 
 - Prefix **every** visitor-facing page collection, not just some — mismatched collections send editors to dead URLs.
-- **Leave the `locales` data collection (5d) alone** — it's a data-file browser, not a rendered page, so it has no `url`.
 - Per-locale split-by-directory collections (Phase 8) are already prefixed with their own locale (`/fr/blog/...`); in this mode the **default-language** split collection also needs `/{defaultLang}/blog/...`.
 
 ### 5f. Sync the locale files back to the repo
 
 **MUST set `CLOUDCANNON_SYNC_PATHS=/rosey/`** in the site's environment variables in CloudCannon (site settings). For a site not created yet, add it to `build.environment_variables` in `.cloudcannon/initial-site-settings.json` as well — that file only applies when a site is created.
 
-**Why:** `rosey generate` and `write-locales` update `rosey/base.json` and `rosey/locales/*.json` during each CloudCannon build. Without the sync path, those changes stay in the build: new keys never reach the repo, so the locales collection and the RCC never see them. `init` prints this as its first next step and doesn't set it.
+**Why:** `rosey generate` and `write-locales` update `rosey/base.json` and `rosey/locales/*.json` during each CloudCannon build. Without the sync path, those changes stay in the build: new keys never reach the repo, so the RCC never sees them. `init` prints this as its first next step and doesn't set it.
 
 ## Phase 6: Generate and verify
 
 **MUST verify on a translated page, not `/`.** Almost every multilingual bug renders correctly in the default language, because Rosey doesn't inject translations there — a polluted key, a stale namespace, a duplicated pagination root and a dropped Visual Editor save all look perfect at `/`. See [troubleshooting.md](troubleshooting.md).
 
-1. **Build locally:** `npm run build`
-2. **Generate the base file:** `npx rosey generate --source dist`
-3. **Create locale files** (first time, name the locales; later runs auto-detect):
-   ```bash
-   npx rosey-cloudcannon-connector write-locales --source rosey --dest dist --locales fr,de
-   ```
-4. **Run the 6a assertions against `rosey/base.json`.**
-5. **Verify locale files** (`rosey/locales/fr.json`) — keys match `base.json`; `original`/`value` populated.
-6. **Test the full pipeline:** run `.cloudcannon/postbuild` after a fresh build, so you test what CloudCannon runs. **Empty the output folder before each local build** (Hugo: `--cleanDestinationDir`; Eleventy doesn't clean `_site/` either). Otherwise the last run's `/{locale}/` pages survive the SSG build, `rosey build` treats them as SSG-built locale pages, and your changes never reach them. CloudCannon builds start clean.
-7. **Open a translated page.** Not just the directory listing — read `dist/{locale}/index.html` and one deep page (a post, a paginated listing page 2), and confirm: the text is translated, no icon or SVG markup appears twice, code samples still show their `<` and `>` ([Rosey entity bug](troubleshooting.md#code-samples-break-on-locale-pages)), internal links point inside the locale, the canonical (if any) is the locale URL, and there is no `/{defaultLang}/{defaultLang}/` anywhere in the output. Confirm `dist/_rcc/locales.json` exists and parses, and **(RCC layer)** that `dist/_rcc/client.mjs` exists. **In all-languages-prefixed mode**, also confirm the default language lives at `dist/{defaultLang}/` and the root `dist/index.html` is the generated redirect, not the home page.
-8. **(RCC layer)** Push to CloudCannon, open a page in the Visual Editor, confirm the locale-switcher FAB appears, switch locale, make an edit, **reload and confirm the edit survived** — a save that silently doesn't persist is the [dotted-key failure](troubleshooting.md#edits-save-in-the-visual-editor-but-never-persist).
+1. **Build with `npm run build`.** It runs the full pipeline, so you test what CloudCannon runs.
+2. **Build a second time** and confirm it still succeeds, and that a changed string reaches its `/{locale}/` page. This catches an output folder that isn't emptied (Phase 4).
+3. **Run the 6a assertions against `rosey/base.json`.**
+4. **Verify locale files** (`rosey/locales/fr.json`) — keys match `base.json`; `original`/`value` populated.
+5. **Open a translated page.** Not just the directory listing — read `dist/{locale}/index.html` and one deep page (a post, a paginated listing page 2), and confirm: the text is translated, no icon or SVG markup appears twice, code samples still show their `<` and `>` ([Rosey entity bug](troubleshooting.md#code-samples-break-on-locale-pages)), internal links point inside the locale, the canonical (if any) is the locale URL, and there is no `/{defaultLang}/{defaultLang}/` anywhere in the output. Confirm `dist/_rcc/locales.json` exists and parses, and **(RCC layer)** that `dist/_rcc/client.mjs` exists, unless the framework bundles the RCC (5a). **In all-languages-prefixed mode**, also confirm the default language lives at `dist/{defaultLang}/` and the root `dist/index.html` is the generated redirect, not the home page.
+6. **(RCC layer)** Push to CloudCannon, open a page in the Visual Editor, confirm the locale-switcher FAB appears, switch locale, make an edit, **reload and confirm the edit survived** — a save that silently doesn't persist is the [dotted-key failure](troubleshooting.md#edits-save-in-the-visual-editor-but-never-persist).
 
 ### 6a. Assertions on `rosey/base.json`
 
@@ -341,6 +334,7 @@ Each maps to a specific failure that builds cleanly.
 | No key contains `.`                                                                     | The §3f dotted-key Visual Editor save failure. Sound because §3h requires `data-rosey-attrs-explicit`, the only other source of dotted keys. |
 | Every UUID segment corresponds to a `_uuid` present in content                          | Unseeded or stale namespaces. Note that **nesting legitimately produces two UUID segments in one key**, so don't assert one-per-key.         |
 | No key contains `undefined`; no namespace segment is empty                              | Unseeded `_uuid` — and `undefined` collides across every unseeded item.                                                                      |
+| No key is rooted at a split-by-directory page (`blog/my-post:…`)                        | A component inside a translated body carrying `data-rosey` (Phase 8 step 8); `rosey build` would overwrite the translation.                  |
 | No `original` value contains `<svg`, `<!--`, or a nested component's markup             | Mixed-children pollution, before it reaches translators.                                                                                     |
 | `JSON.parse(dist/_rcc/locales.json).locales` is a non-empty array of the expected codes | A wrong `--exclusions` yielding a file that exists upstream but is missing or empty in `dist`. Existence alone is insufficient.              |
 
@@ -400,13 +394,14 @@ For Tailwind: `ms-*`/`me-*`, `ps-*`/`pe-*`, `text-start`/`text-end`.
 
 ## Phase 8: Split-by-directory for body content (optional)
 
-For pages with large body content (blog posts, articles, docs), a single Rosey key per body is impractical. Instead, create a **separate content collection per locale** and let the SSG build those pages natively at `/{locale}/...` URLs. Rosey still runs in postbuild and **merges** with the pre-existing locale pages — it respects the existing body content and only translates `data-rosey` elements (shared UI strings).
+For pages with large body content (blog posts, articles, docs), a single Rosey key per body is impractical. Instead, create a **separate content collection per locale** and let the SSG build those pages natively at `/{locale}/...` URLs. Rosey still runs after the SSG build and **merges** with the pre-existing locale pages — it respects the existing body content and only translates `data-rosey` elements (shared UI strings).
 
 **On Hugo, this phase is setup B**, built with Hugo languages: see [hugo/hybrid.md](hugo/hybrid.md), which maps each step below.
 
 ### When to use it
 
-- Long-form body content, or bodies with rich components/formatting
+- Article bodies: blog posts, reports, docs pages. §3c's one-key rule is for short rich-text regions inside a page, not whole articles
+- Bodies with rich components or formatting
 - Editors want CloudCannon's Content Editor rather than the Visual Editor's inline translation
 
 ### How it works
@@ -414,14 +409,18 @@ For pages with large body content (blog posts, articles, docs), a single Rosey k
 1. **Create per-locale content directories** mirroring the default-language collection (`blog/` → `blog_fr/`, `blog_de/`). Seed with copies of the English files.
 2. **Register the locale collections with the SSG**, same schema as the English collection.
 3. **Create locale routes** so the SSG builds `/{locale}/blog/{slug}/`. **MUST derive the slug from the filename, never from the translated title.** Every locale's copy of a post shares one URL path. A title-derived slug forks the path per locale and breaks the locale picker, `hreflang`, tag links, step 5's root-stripping, and `translate-site`'s same-filename pairing of source to locale copy.
-4. **Extract shared rendering logic** and pass `locale` for locale-aware links, dates, and collection selection.
+4. **Extract shared rendering logic** and pass `locale` for locale-aware links, dates, and collection selection. **Update the `data-path` of every `data-editable="source"` region** in the moved markup to the file that now holds it.
 5. **Align Rosey roots** — locale pages must set `data-rosey-root` to the **English-equivalent** path (`blog/my-post`, not `fr/blog/my-post`) via a `roseyRoot` override that strips the locale prefix. Deriving the root from source identity ([§3e](tagging.md#3e-derive-the-root-from-the-templates-source-identity)) makes this nearly free.
-6. **Scope every content query to one locale.** Once per-locale directories exist, any ambient query mixes languages: taxonomy term collections, RSS feeds, sitemaps, "recent posts" sidebars, search indexes. Build per-`(term, locale)` groupings from that locale's own content. **Why:** the query still returns results and the page still builds — a French tag page just quietly lists English posts. Needed on Astro and Eleventy; Hugo languages scope all of these already.
-7. **Keep internal links root-relative.** `rosey build` prefixes `<a href="/...">` on these pages as on generated ones ([Phase 4](#what-rosey-build-rewrites-and-what-it-doesnt)), so a plain `/about/` link is right. Prefix links yourself only where Rosey can't reach them: links built in JavaScript, absolute URLs, and previews served without the postbuild (the SSG's dev server). If you do, **skip paths with a file extension** (`/feed.xml` is emitted once at the root) and **don't prefix on default-language pages** (the same template renders `/blog/x/`).
+6. **Scope every content query to one locale.** Once per-locale directories exist, any ambient query mixes languages: taxonomy term collections, RSS feeds, sitemaps, "recent posts" sidebars, search indexes, and page-builder blocks that query a collection (a hero featuring the latest post). Pass `locale` to a block through its props from the locale route. Build per-`(term, locale)` groupings from that locale's own content. **Why:** the query still returns results and the page still builds — a French tag page just quietly lists English posts. Needed on Astro and Eleventy; Hugo languages scope all of these already.
+7. **Keep internal links root-relative.** `rosey build` prefixes `<a href="/...">` on these pages as on generated ones ([Phase 4](#what-rosey-build-rewrites-and-what-it-doesnt)), so a plain `/about/` link is right. Prefix links yourself only where Rosey can't reach them: links built in JavaScript, absolute URLs, and previews served without Rosey (the SSG's dev server). If you do, **skip paths with a file extension** (`/feed.xml` is emitted once at the root) and **don't prefix on default-language pages** (the same template renders `/blog/x/`).
 8. **Suppress `data-rosey` on body content and frontmatter-driven fields** (title, description, tags) — those are translated in the locale collection files. Keep `data-rosey` on shared UI (breadcrumbs, sidebar headings, share buttons). **This includes the `<head>`** — don't give these pages head keys ([§3h](tagging.md#which-pages-need-head-keys)); their `<title>`/description already come from the translated frontmatter, and a Rosey value overwrites it. But do check whether a _listing_ route reads its title from the shared default-language entry — those still need keys.
+
+   **Components rendered inside the body carry no `data-rosey`** ([§3c](tagging.md#3c-add-data-rosey-to-translatable-elements)). Rosey can't ignore a subtree (`data-rosey-ignore` applies only to links), so a keyed MDX component or shortcode in the body gets a key, and `rosey build` writes that key's value over the translated body.
+
 9. **(RCC layer)** Add CloudCannon collections for each locale (`blog_fr`, `blog_de`) with `url: /{locale}/blog/[full_slug]/`.
 10. **Create a locale config utility** — one file mapping locale codes to collection names, date locale strings, and display labels.
 11. **(RCC layer) Hide the locale switcher on these pages** — see below.
+12. **Give every page that shows split content a locale route.** Listing pages, a home page's "latest posts" block and cards that feature an article show split content. On a page Rosey generates, no locale is in scope, so they show the default language. Build these pages per locale in the SSG, passing `locale` to each block's query; Rosey still translates the rest of their keys. **(RCC layer)** On each locale route, set `data-rcc-exclude` to every locale except the page's own. On the default-language page, the RCC's locale view shows the cards in the default language: leave them visible and without `data-rosey`, and say so in the collection's description and the block's input comment.
 
 #### Hide the locale switcher on split-by-directory pages **(RCC layer)**
 
@@ -433,7 +432,7 @@ This is the place to use **`data-rcc-exclude`**. Put it on the snapshot boundary
 
 Build the list from the locale config rather than hardcoding it, so adding a language doesn't leave one locale switchable on these pages.
 
-**Why it matters.** These pages are translated by editing the locale's own content file, so the switcher offers a locale with nothing to switch — the body is frontmatter-driven and carries no keys. An editor picks FR, sees the post unchanged, and reports translation as broken. Shared UI on the page (nav, footer, "Recent posts") _is_ keyed, but those keys are global and translatable from any other page, so nothing is lost by hiding the switcher here.
+**Why it matters.** These pages are translated by editing the locale's own content file, so the switcher offers a locale with nothing to switch — the body is frontmatter-driven and carries no keys. An editor picks FR, sees the post unchanged, and reports translation as broken. Keys shared with other pages (nav, footer) stay translatable there. Labels that appear only on these pages ("Share this article", "Written by") have no inline editor once the switcher is hidden: give them translation fields ([translation-fields.md](translation-fields.md)).
 
 **Do it in the shared post layout, not the route**, so it covers the default-language page too — `/blog/my-post/` has the same problem as `/fr/blog/my-post/`.
 
@@ -454,6 +453,7 @@ If they want one, create a picker component that:
 - Builds each locale's URL according to the Phase 1 step 5 mode:
   - **Default at root:** `/{locale}{basePath}` for non-default locales, `{basePath}` for the default.
   - **All languages prefixed:** `/{locale}{basePath}` for **every** locale, including the default (its links point at `/{defaultLang}{basePath}`, not `/`).
+- Marks the picker element with `data-locale-picker`, so scripts and CSS can find it while its `aria-label` is translated
 - Adds **`data-rosey-ignore`** on every `<a>` (critical — prevents Rosey double-prefixing locale URLs)
 - Adds `hreflang` attributes for SEO
 - Includes a small client-side script to fix the active-state highlight on Rosey-generated pages
@@ -462,11 +462,19 @@ Place it in both desktop and mobile nav. **Read the SSG-specific file** for a co
 
 ### Hide the picker inside the editor **(RCC layer)**
 
-> Skip this if the site isn't on CloudCannon / has no RCC layer. The guard is harmless everywhere (`window.inEditorMode` is only ever set by CloudCannon), so you can leave it in regardless.
+When the RCC layer is installed, it injects its **own** floating locale switcher into the Visual Editor. A second, nav-based picker in the editor is confusing — and switching locale through the nav picker fights the RCC's snapshot/clone locale mechanism (§5b).
 
-When the RCC layer is installed, it injects its **own** floating locale switcher into the Visual Editor. A second, nav-based picker in the editor is confusing — and switching locale through the nav picker fights the RCC's snapshot/clone locale mechanism (§5b). So the visitor-facing picker must **hide itself in the editor** by checking `window.inEditorMode` — the same flag used to lazy-load the RCC in Phase 5a.
+**MUST hide the picker with CSS** in the site's global stylesheet:
 
-Add this to the picker's client-side script: the editor branch hides every `nav[aria-label="Language"]`, and the existing active-state highlight logic moves into the `else` branch (visitor pages only). See the SSG-specific file for the exact code.
+```css
+.cms-editor-active [data-locale-picker] {
+  display: none;
+}
+```
+
+**Why:** CloudCannon sets `.cms-editor-active` on `<body>` in the editor, so the rule also covers a header that editable regions re-render. A script runs once on load, and a re-rendered header brings the picker back. The rule matches nothing off CloudCannon.
+
+The active-state script skips the editor (`if (!window.inEditorMode)`). See the SSG-specific file for the code.
 
 ---
 
@@ -477,6 +485,8 @@ Add this to the picker's client-side script: the editor branch hides every `nav[
 - [ ] **(all-languages-prefixed)** Collection `url`s prefixed with `/{defaultLang}/`; root redirect page verified
 - [ ] All user-visible text elements have `data-rosey` attributes
 - [ ] Each page/route has a `data-rosey-root` derived from the template's source identity, not the computed URL
+- [ ] No element carries `data-rosey` together with its own `data-rosey-root` or `data-rosey-ns`
+- [ ] Pages that stay in the default language add no keys to `base.json`
 - [ ] Paginated listings share one root — page 2 has no duplicate keys
 - [ ] Reusable sections / array items use `data-rosey-ns` for namespacing — **placed inside each item's component**, not on the loop element and not on a structural wrapper
 - [ ] No `data-rosey-ns="undefined"` and no empty namespace segment in the output
@@ -487,18 +497,20 @@ Add this to the picker's client-side script: the editor branch hides every `nav[
 - [ ] Attribute-only text uses `data-rosey-attrs-explicit`, or is deliberately and knowingly skipped
 - [ ] Pages falling back to a site-wide description share one `page_description` key rather than repeating the same sentence per page
 - [ ] No page renders two `<title>` tags (check if you suppressed an SEO component's version to emit your own)
-- [ ] `.cloudcannon/postbuild` (or CI hook) runs the full Rosey pipeline, with no `set -e` or other shell options
+- [ ] `npm run build` runs the full Rosey pipeline, starting from an empty output folder, and is CloudCannon's build command
+- [ ] `.cloudcannon/postbuild` runs no Rosey steps
 - [ ] `write-locales --dest` generates the locale manifest at `{build_dir}/_rcc/locales.json`
 - [ ] The fix script runs after `rosey build` if the layout emits a canonical or `og:url`; a `/{locale}/` page's canonical is the locale URL
-- [ ] If the user wants translated pages in the sitemap, a postbuild step adds them after `rosey build`, with no duplicates on a rerun
+- [ ] If the user wants translated pages in the sitemap, a build step adds them after `rosey build`, with no duplicates on a rerun
 - [ ] Internal links are root-relative (`/about/`), so Rosey can localize them
 - [ ] `rosey/base.json` generates with correct keys, passes the 6a assertions, and is **committed** as the baseline
 - [ ] A translated page has been opened and read — not just `/`
 - [ ] **(split-by-directory)** Every content query is scoped to one locale
 - [ ] **(RCC layer)** RCC imported conditionally in the root layout (`window?.inEditorMode`), from `/_rcc/client.mjs` unless the framework bundles the script
-- [ ] **(RCC layer)** `install-client` runs in the postbuild before the `mv`
+- [ ] **(RCC layer)** `install-client` runs before the `mv`, unless the framework bundles the RCC (5a)
 - [ ] **(RCC layer)** `data-rcc` boundary set if nav/footer need translation
 - [ ] **(RCC layer)** `cloudcannon.config.yml` has `data_config` entries for each locale (`locales_{code}`)
+- [ ] **(RCC layer)** Keys with no on-page editor have translation fields, merged before `rosey build`; no collection exposes `rosey/locales/`
 - [ ] **(RCC layer)** An edit made in the Visual Editor survives a reload
 
 ---

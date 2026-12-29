@@ -46,6 +46,9 @@ For dynamic pages, derive the value at build time — see [3e](#3e-derive-the-ro
 
 This produces keys like `index:hero:title` and `index:hero:description`.
 
+**(RCC layer) MUST** put `data-rosey-root` and `data-rosey-ns` on an ancestor of the keyed element, never on the element itself.
+**Why:** Rosey applies an element's own root and namespace to its key, but the RCC resolves a key from the element's parent upward. On the same element, the two disagree: the editor shows another key's text, marked out of date.
+
 ## 3c. Add `data-rosey` to translatable elements
 
 Tag every element containing user-visible text:
@@ -60,7 +63,9 @@ Tag every element containing user-visible text:
 
 - `data-rosey` only captures the **text content** (`innerHTML`) of the element.
 - **Place it on the innermost text element**, not a wrapper that contains other tags (icons, nested components, SVGs) — otherwise those tags become part of the captured original, and worse, get injected twice on translated pages (see [troubleshooting.md](troubleshooting.md#mixed-text--non-text-children--tag-only-the-text)).
-- **Exception — rich text regions: tag the region, not its contents.** Where the text sits inside a CloudCannon rich text region (`data-editable="source"`, or a `text` region with `data-type="text"`/`"block"`), `data-rosey` goes on the **region element itself**, even though that means tagging a wrapper. CloudCannon owns the markup inside a region and can't round-trip a `data-rosey` on it, so the tagged element renders as uneditable. The region's full inner HTML — `<p>` tags included — becomes the captured original, which is correct here: the region holds only prose, so there's no non-text markup to double-inject, and the connector's locale editors are `html` inputs that edit it as rich text. One region, one key. See [cloudcannon-visual-editing/editable-regions.md § Rich text region contents are editor-owned](../cloudcannon-visual-editing/editable-regions.md#rich-text-region-contents-are-editor-owned).
+- **Exception — rich text regions: tag the region, not its contents.** Where the text sits inside a CloudCannon rich text region (`data-editable="source"`, or a `text` region with `data-type="text"`/`"block"`), `data-rosey` goes on the **region element itself**, even though that means tagging a wrapper. CloudCannon owns the markup inside a region and can't round-trip a `data-rosey` on it, so the tagged element renders as uneditable. The region's full inner HTML — `<p>` tags included — becomes the captured original, which is correct here: the region holds only prose, so there's no non-text markup to double-inject, and the connector's locale editors are `html` inputs that edit it as rich text. One region, one key. This is for short rich-text regions inside a page; article bodies are split by directory ([Phase 8](setup.md#phase-8-split-by-directory-for-body-content-optional)). See [cloudcannon-visual-editing/editable-regions.md § Rich text region contents are editor-owned](../cloudcannon-visual-editing/editable-regions.md#rich-text-region-contents-are-editor-owned).
+- **Components rendered inside a markdown body carry no `data-rosey`.** MDX components, shortcodes and other snippets sit inside a keyed region or, under [Phase 8](setup.md#phase-8-split-by-directory-for-body-content-optional), inside a body translated in its own file. With no `_uuid` in their props, snippets of one kind share a key, and Rosey writes it over the body. A page-builder block that looks like a snippet is its own component, not the snippet reused.
+- **Keep `data-rosey` on elements that render empty.** Text regions render when their field is empty ([cloudcannon-visual-editing § Empty and missing fields](../cloudcannon-visual-editing/visual-editing-reference.md#empty-and-missing-fields)). `write-locales` leaves an empty original out of the locale files, and the RCC offers no editor for it until the source has text. Dropping the key on empty text also drops icon-only buttons whose key labels `aria-label`.
 - **Skip proper nouns**: don't tag names, author names, designations, or other identity values that stay the same across locales.
 - For elements that already have CloudCannon `data-editable` / `data-prop` attributes, add `data-rosey` alongside them — they serve different purposes.
 - Use `data-rcc-ignore` on elements that have `data-rosey` but should not appear in the RCC locale switcher **(RCC layer)**.
@@ -87,7 +92,7 @@ Symptom-driven version in [troubleshooting.md](troubleshooting.md#a-markdown-fie
 
 ## 3d. Handle shared and global content
 
-Nav and footer sit **outside** `<main>` and so have no `data-rosey-root` ancestor. Use `data-rosey-ns="nav"` / `data-rosey-ns="footer"` for organization — Rosey deduplicates identical keys across pages automatically, so no root is needed. For short link text, use content-as-key ([3g](#choosing-a-namespace-strategy)).
+Nav and footer sit **outside** `<main>` and so have no `data-rosey-root` ancestor. Use `data-rosey-ns="nav"` / `data-rosey-ns="footer"` for organization — Rosey deduplicates identical keys across pages automatically, so no root is needed. Nav and footer links are usually object arrays in a data file: key each item by its `_uuid` ([3g](#key-data-file-arrays-by-a-stable-id)).
 
 ### Shared chrome **inside** `<main>` needs its own root
 
@@ -122,6 +127,7 @@ For reusable building-block components that already output `data-prop="title"` f
 4. **Support opt-out** via `data-rosey={false}` (or the template equivalent) for values that shouldn't be translated.
 5. **Handle non-editable components explicitly** — with no `data-prop` to derive from, hardcoded strings ("Read more", "No results found") need an explicit `data-rosey="key"`.
 6. **Place `data-rosey` on the innermost text element**, per 3c.
+7. **Give a second rendering of the same content the same keys, set explicitly,** with no `data-prop`. A responsive copy (a mobile carousel of a desktop grid) that keeps `data-prop` without its own data path binds to an ancestor's fields in the Visual Editor, and the RCC marks every copy out of date, hidden or not.
 
 ### Sanitise dots out of derived keys **(RCC layer)**
 
@@ -143,6 +149,8 @@ This is the single most important authoring rule for arrays, and getting it wron
 
 The fix: make **each array item its own registered component**, and put the rosey namespace/keys **on that component's own root**, so CloudCannon renders each item directly and every item carries its own live `_uuid`. Put `data-component="<registered-name>"` on the `data-editable="array-item"` element — that single attribute is the whole fix for a uniform sub-array (no `data-component-key`, `data-id-key`, or `<template>` needed). See `astro/overview.md` for the full before/after example.
 
+**Precondition: the item renders correctly from its own fields alone.** Editable regions re-render a `data-component` item with only its own data, so props passed down from the parent (`isOpen`, `groupName`, `aspectRatio`) are lost on the first edit. Derive those from the item's own fields. Where that isn't possible, keep the `_uuid` namespace inside the item without `data-component`, and accept that a newly added item shares its sibling's key until the editor reloads.
+
 > Rule of thumb: **if a loop renders items, the `data-rosey`/`data-rosey-ns` attributes belong inside the item's component, never on the parent's loop wrapper.**
 
 ### Rule: the namespace goes on the component that renders its own text
@@ -157,13 +165,23 @@ Destructure `_uuid` in structural components anyway, so it doesn't leak onto the
 
 | The array holds                                               | Use                                            | Why                                                                                           |
 | ------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| **Objects** (blocks, testimonials, FAQ entries)               | `_uuid` (CloudCannon) — see below              | There is a field to hang a stable identifier on, and CloudCannon can populate it on creation. |
+| **Objects** (blocks, testimonials, FAQ entries, nav links)    | `_uuid` (CloudCannon) — see below              | There is a field to hang a stable identifier on, and CloudCannon can populate it on creation. |
 | **Plain strings** (feature bullets, table cells, chip labels) | **Content-as-key** — slugify the string itself | There is nowhere to hang a `_uuid`, and index keys remap on the first insert.                 |
 | Objects, **no CloudCannon**                                   | Type + index, reluctantly                      | Fragile: inserting or reordering shifts every key after the change point.                     |
 
-**Content-as-key** (`data-rosey={text.toLowerCase().replace(/\s+/g, "-")}` → `nav:about`) has one bonus and one trade-off: repeated values share a single translation, but **renaming the source text orphans the key** and mints a fresh untranslated one, rather than flagging the existing translation as stale. `write-locales` cleans up the orphan.
+**Content-as-key** (`data-rosey={text.toLowerCase().replace(/\s+/g, "-")}` → `features:fast-builds`) has one bonus and one trade-off: repeated values share a single translation, but **renaming the source text orphans the key** and mints a fresh untranslated one, rather than flagging the existing translation as stale. `write-locales` cleans up the orphan.
 
 **Type + index is not a degraded option for plain-string arrays — it is wrong.** Insert one string at the top and every subsequent key shifts by one, silently remapping every translation to the wrong string. Reach for it only for object arrays on non-CloudCannon sites, where nothing better exists.
+
+### Key data-file arrays by a stable ID
+
+**MUST** key object items in data-file arrays (nav, footer, social links, team members) by a stable ID, never by their text.
+**Why:** a text-derived key changes when the English does. The next build mints a new, untranslated key, and `write-locales` deletes the old key and its translation with no out-of-date flag. A stable key survives the edit, so the translation stays and the RCC marks it out of date.
+
+- **Use an ID field the item already has** (`id`, `uuid`). Otherwise seed a `_uuid` and add the `_uuid` input with `instance_value: UUID`, as for page-builder blocks (below).
+- **Copies of the same list share keys.** A desktop nav, a mobile nav and a footer that render one array get one key per item through a shared root, so each label is translated once.
+- **Nothing in a keyed item may depend on its index,** such as a separator rendered between items. A re-rendered item doesn't know its index.
+- **Migrating existing text keys:** map each old key to its new key and copy the entries into the locale files before the next `write-locales`, which deletes keys missing from `base.json`. Take each new key from `base.json`, not from the template: a component that adds its own `data-rosey-ns` changes it.
 
 ### Stable namespace values: UUIDs (CloudCannon sites) **(RCC layer)**
 
@@ -201,10 +219,15 @@ CloudCannon only populates `_uuid` on creation, so existing content needs a seed
 **Why it matters:** an unseeded item silently falls back to an index namespace — or renders `data-rosey-ns="undefined"`, which **collides across every unseeded item on the page**. It builds cleanly and passes a prose "the keys look right" review, then remaps every translation on the first reorder.
 
 - **Edit line-level; never round-trip through a YAML library.** It reflows `>-` block scalars, drops comments, and produces an unreviewable diff.
-- **Anchor on the discriminator key** (`_type` / `_component` / `_name` / `_bookshop_name`), idempotently — skip any mapping that already has a `_uuid` sibling. Confine the pass to frontmatter.
-- **Expect the anchor to miss things.** Array items with no discriminator that still carry text get skipped silently — counters, icon lists, image `alt` values.
-- **Cover structure _defaults_ and data files** (`src/data/*.json`, `*.structure-value.yml`) too. A frontmatter-only pass leaves those unseeded, so the gap reappears the next time an editor adds a block.
-- **Verify, per file:** every mapping with a discriminator has a `_uuid` and vice versa; all UUIDs are unique; and no rendered page contains `data-rosey-ns="undefined"` or an empty ns.
+- **Insert `_uuid` as the first key of the item:** `- _uuid: …`, then the old first key on the next line at sibling indent. Skip any item that already has a `_uuid`. A sibling inserted after some other key breaks on nested mappings (invalid YAML) and on multi-line plain scalars, where the wrapped text becomes part of the `_uuid` and a key ends up holding prose.
+- **Anchor on the discriminator key** (`_type` / `_component` / `_name` / `_bookshop_name`) where there is one. For items without one (counters, icon lists, image `alt` values), anchor on the item's first key, on `- ` lines only.
+- **Cover structure values and data files** (`src/data/*.json`, `*.structure-value.yml`, inputs files) too.
+  **Why:** without an `id_key`, CloudCannon matches an item to its structure by its exact set of keys. An item whose structure value lacks `_uuid` matches nothing, and loses every configured input: markdown fields fall back to plain text, and the RCC shows them empty and out of date.
+- **Verify, per file:**
+  - Parse the file before and after, remove every `_uuid`, and require the two to be deeply equal.
+  - Every seeded item without an `id_key` has a structure value with the same set of keys.
+  - All UUIDs are unique.
+  - No rendered page contains `data-rosey-ns="undefined"` or an empty namespace.
 
 For a working example, see the [Rosey Astro Starter](https://github.com/CloudCannon/rosey-astro-starter).
 
@@ -238,6 +261,8 @@ Easy to miss, because nothing looks broken: the page body translates, the browse
 
 Head elements sit **outside** the `<main data-rosey-root=...>` container, so they get no namespace from it. Their keys are global — spell the namespace into the key string (`about:page_title`) to keep them grouped alongside that page's body keys in the locale editors.
 
+`data-rosey-attrs-explicit` keys take the root and namespace in scope, as `data-rosey` keys do. Spell a namespace into the key only where none is in scope: inside `data-rosey-ns="header"`, `menu_label` becomes `header:menu_label`, and `header:menu_label` would become `header:header:menu_label`.
+
 **Tag both `<title>` and the description.** The title is the high-value half (browser tab, search-result heading) and needs only a plain `data-rosey`. The description is invisible on the page and drags in the `attrs-explicit` JSON form — but it's one more tagged element and one more key, and an untranslated snippet in every locale is a real gap. Title-only is defensible for a throwaway demo; **don't quietly ship it on a live site** — ask first.
 
 Watch for pages with **no `seo` frontmatter** — they fall back to a site-wide description, so several `*:page_description` keys end up holding the same sentence. Give those one shared key rather than making translators repeat themselves.
@@ -260,7 +285,7 @@ So on a site with split-by-directory pages, make head keys **opt-in per page**, 
 
 Astro's built-in i18n (and equivalents elsewhere) provide routing, URL helpers, fallback, and locale detection — **not** content or head translation; their docs put that explicitly out of scope. The usual SSG answer is either localized frontmatter per page (which is Phase 8, and needs no keys) or a build-time per-locale dictionary lookup. **That lookup is impossible on Rosey-generated pages**: the template renders once, in the default language, so there is no locale in scope to look anything up with. Head tagging isn't a workaround for missing tooling — it's the only mechanism available on those pages.
 
-Note that head text can't be inline-edited in the Visual Editor (it isn't on the page), so these keys are reachable only through the locale files / locales collection. That's expected — flag it to editors rather than trying to engineer around it.
+**(RCC layer)** Head text isn't on the page, so the RCC has no inline editor for it. Give these keys translation fields beside the English SEO fields: [translation-fields.md](translation-fields.md).
 
 **Read the SSG-specific file** — head tags are often rendered by an SEO component/plugin that won't pass through `data-*` attributes.
 
@@ -276,6 +301,8 @@ Two valid choices. Pick one deliberately:
 | Skip the element entirely                          | It stays in the default language. **Legitimate** — but make it a decision, not an oversight. |
 
 Skipping is defensible for decorative icon-only buttons and social links, where the label is a brand name or the icon carries the meaning. It is not defensible for pagination and navigation controls. Whichever you pick, note it — an unlabelled skip looks identical to a missed element in review.
+
+**(RCC layer)** The RCC has no inline editor for an attribute. Give a translated label translation fields beside its English value: [translation-fields.md](translation-fields.md).
 
 ## 3i. Taxonomy labels (tags, categories)
 

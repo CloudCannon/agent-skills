@@ -27,27 +27,29 @@ Step-by-step workflow for making a single-language site translatable with **Rose
 
 ## Contents
 
-| File                                                       | Covers                                                                      |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------- |
-| **SKILL.md** (this file)                                   | When this skill applies, the two layers, starting point, SSG detection      |
-| [setup.md](setup.md)                                       | **The main workflow** — nine phases, audit through locale picker, checklist |
-| [tagging.md](tagging.md)                                   | **Phase 3 in full** — every `data-rosey` / `-ns` / `-root` authoring rule   |
-| [gotchas.md](gotchas.md)                                   | Preventative one-line rules, framework-agnostic and SSG-specific            |
-| [troubleshooting.md](troubleshooting.md)                   | Symptom → cause → fix for things that build cleanly and translate wrongly   |
-| [migrating-from-i18n.md](migrating-from-i18n.md)           | Replacing an existing i18n system, before the main workflow                 |
-| [rcc-v1-to-v2-upgrade.md](rcc-v1-to-v2-upgrade.md)         | Moving a site from RCC v1 to v2 — an alternative to the main workflow       |
-| [astro/overview.md](astro/overview.md)                     | Astro implementations, plus the Astro i18n migration supplement             |
-| [hugo/overview.md](hugo/overview.md)                       | Hugo: choosing one of three setups, root derivation, setup C (Rosey only)   |
-| [hugo/native-multilingual.md](hugo/native-multilingual.md) | Hugo setup A: Hugo languages and `i18n` tables, no Rosey                    |
-| [hugo/hybrid.md](hugo/hybrid.md)                           | Hugo setup B: Hugo languages for content, Rosey for UI strings              |
-| [eleventy/overview.md](eleventy/overview.md)               | Eleventy implementations, incl. taxonomy scoping and link localization      |
-| [scripts/fix-rosey-pages.mjs](scripts/fix-rosey-pages.mjs) | Postbuild fix for canonical and `og:url` on Rosey-generated pages           |
+| File                                                                         | Covers                                                                                          |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| **SKILL.md** (this file)                                                     | When this skill applies, the two layers, starting point, SSG detection                          |
+| [setup.md](setup.md)                                                         | **The main workflow** — nine phases, audit through locale picker, checklist                     |
+| [tagging.md](tagging.md)                                                     | **Phase 3 in full** — every `data-rosey` / `-ns` / `-root` authoring rule                       |
+| [translation-fields.md](translation-fields.md)                               | **(RCC layer)** When keys have no on-page editor: translation fields and their build-time merge |
+| [gotchas.md](gotchas.md)                                                     | Preventative one-line rules, framework-agnostic and SSG-specific                                |
+| [troubleshooting.md](troubleshooting.md)                                     | Symptom → cause → fix for things that build cleanly and translate wrongly                       |
+| [migrating-from-i18n.md](migrating-from-i18n.md)                             | Replacing an existing i18n system, before the main workflow                                     |
+| [rcc-v1-to-v2-upgrade.md](rcc-v1-to-v2-upgrade.md)                           | Moving a site from RCC v1 to v2 — an alternative to the main workflow                           |
+| [astro/overview.md](astro/overview.md)                                       | Astro implementations, plus the Astro i18n migration supplement                                 |
+| [hugo/overview.md](hugo/overview.md)                                         | Hugo: choosing one of three setups, root derivation, setup C (Rosey only)                       |
+| [hugo/native-multilingual.md](hugo/native-multilingual.md)                   | Hugo setup A: Hugo languages and `i18n` tables, no Rosey                                        |
+| [hugo/hybrid.md](hugo/hybrid.md)                                             | Hugo setup B: Hugo languages for content, Rosey for UI strings                                  |
+| [eleventy/overview.md](eleventy/overview.md)                                 | Eleventy implementations, incl. taxonomy scoping and link localization                          |
+| [scripts/fix-rosey-pages.mjs](scripts/fix-rosey-pages.mjs)                   | Build step: fixes canonical and `og:url` on Rosey-generated pages                               |
+| [scripts/merge-field-translations.mjs](scripts/merge-field-translations.mjs) | Build step: merges translation fields into a build-only copy of the locale files                |
 
 ## The two layers
 
 Keep these separate in your head. They are installed together but do different jobs, and only the first is required.
 
-1. **Rosey-ready (required).** Rosey is an open-source, framework-agnostic tool that operates on your **built HTML**. You tag translatable elements with `data-rosey`, and a postbuild pipeline generates a key/value file per locale (`rosey/locales/{code}.json`) and builds translated copies of the site at `/{locale}/` URLs. This works on any SSG with no CMS. Once a site is Rosey-ready, translations can be filled in by **AI** (see the [`translate-site`](../translate-site/SKILL.md) skill), by hand, or by any external service.
+1. **Rosey-ready (required).** Rosey is an open-source, framework-agnostic tool that operates on your **built HTML**. You tag translatable elements with `data-rosey`, and a pipeline that runs after the site build generates a key/value file per locale (`rosey/locales/{code}.json`) and builds translated copies of the site at `/{locale}/` URLs. This works on any SSG with no CMS. Once a site is Rosey-ready, translations can be filled in by **AI** (see the [`translate-site`](../translate-site/SKILL.md) skill), by hand, or by any external service.
 
 2. **The RCC visual-editing layer (optional).** The RCC is a client-side script that bridges those locale files to CloudCannon's Visual Editor, giving editors a floating locale switcher and inline ProseMirror editors on every `data-rosey` element, with stale-translation detection. It **requires CloudCannon** as the CMS. If the site isn't on CloudCannon, skip every RCC/CloudCannon step and translate the locale files another way.
 
