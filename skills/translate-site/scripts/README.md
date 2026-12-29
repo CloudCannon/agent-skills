@@ -26,7 +26,7 @@ It skips fields that are structural on any site by name (`url`, `src`, `class`โ€
 
 ## `merge-content-translation.mjs`
 
-Replaces each translated field's lines in the YAML and the body, then reads the frontmatter back. A file whose translated fields don't read back exactly, or whose other fields changed, is left unchanged with a warning, and the manifest is kept. Otherwise the manifest is deleted.
+Replaces each translated field's lines in the YAML and the body, then reads the frontmatter back. A file whose translated fields don't read back exactly, or whose other fields changed, is left unchanged with a warning, and the manifest is kept. A translated body whose code blocks, headings, link targets or MDX components differ from the source is written with a warning, and the manifest is kept. Otherwise the manifest is deleted. See [content-directories.md ยง Phase 2.3](../content-directories.md#phase-23-merge).
 
 ```bash
 node <skills-dir>/translate-site/scripts/merge-content-translation.mjs \
@@ -41,3 +41,7 @@ node <skills-dir>/translate-site/scripts/merge-content-translation.mjs \
 ## `frontmatter.mjs`
 
 The YAML frontmatter scanner both scripts use. It has no dependencies, so the scripts run from the skills directory with nothing installed. It reads block mappings and sequences, plain and quoted scalars (including quoted values over several lines) and `|` / `>` block scalars, and reports anything else (anchors, aliases, `|+`) as unsupported rather than guessing.
+
+## `compare-bodies.mjs`
+
+The merge script's body check.

@@ -122,7 +122,26 @@ node <skills-dir>/translate-site/scripts/merge-content-translation.mjs \
   --input .translation-task-fr-content-src-content-blog_fr.json
 ```
 
-The script replaces each translated field's lines in the YAML, keeping the key, indentation and quoting style, and replaces the body. It then reads the frontmatter back: if a translated field doesn't come back as its translation, or any other field changed, it **leaves that file unchanged**, warns, and keeps the manifest so you can fix the entry and rerun. Otherwise it deletes the manifest. Flags: `--input <path>` (required), `--dry-run`.
+The script replaces each translated field's lines in the YAML, keeping the key, indentation and quoting style, and replaces the body. It then reads the frontmatter back: if a translated field doesn't come back as its translation, or any other field changed, it **leaves that file unchanged**, warns, and keeps the manifest so you can fix the entry and rerun. Flags: `--input <path>` (required), `--dry-run`.
+
+It also compares each translated body with its source, and warns when one of these differs:
+
+| Part           | Must match the source                                                                          |
+| -------------- | ---------------------------------------------------------------------------------------------- |
+| Fenced code    | Every character                                                                                |
+| Headings       | The levels, in order                                                                           |
+| Links, images  | The targets, in any order. A `#fragment` can differ, because a translated heading has a new ID |
+| MDX components | The opening and closing tags, in any order                                                     |
+
+A file with one of these warnings is still written, and the manifest is kept. For each warning:
+
+- **A mistake:** correct `translated_body` in the manifest and run the merge again. Don't fix the locale file, because the next merge overwrites it.
+- **Deliberate,** such as a link to a French version of an external page: leave it.
+
+**MUST NOT** rerun the prepare script before the mistakes are fixed.
+**Why:** it replaces the manifest, and lists the file as already translated because its body no longer matches the source.
+
+When a merge gives no warnings, it deletes the manifest. Delete it yourself if only deliberate differences remain.
 
 ## Part 2 checklist
 
@@ -135,6 +154,7 @@ The script replaces each translated field's lines in the YAML, keeping the key, 
 - [ ] Preserve markdown formatting, code blocks, link URLs, MDX components, Hugo shortcodes
 - [ ] Match tone/register
 - [ ] Write the manifest back; run `merge-content-translation.mjs`; fix any refused file and rerun
+- [ ] Fix the mistakes in the body warnings and rerun; delete the manifest if only deliberate differences remain
 - [ ] Review the `git diff`
 
 ## Manual fallback (Part 2)

@@ -8,12 +8,15 @@
  * translations into the locale files. Each field's lines are replaced in place,
  * then the front matter is read back: if a translated field doesn't decode to
  * its translation, or any other field changed, the file is left unchanged.
+ * A body whose code, links, headings or components differ from the source is
+ * written with a warning, because a difference can be deliberate.
  *
  * Usage:
  *   node merge-content-translation.mjs --input .translation-task-fr-content.json [--dry-run]
  */
 
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { compareBodies } from "./compare-bodies.mjs";
 import { renderSlot, scanYaml, splitFile } from "./frontmatter.mjs";
 
 // ---------------------------------------------------------------------------
@@ -134,6 +137,7 @@ const warnings = [];
 let patchedCount = 0;
 let skippedCount = 0;
 let refusedCount = 0;
+let bodyMismatchCount = 0;
 
 for (const [filename, entry] of Object.entries(manifest.files)) {
 	if (entry.status !== "untranslated") continue;
@@ -181,6 +185,12 @@ for (const [filename, entry] of Object.entries(manifest.files)) {
 	if (hasTranslatedBody) {
 		body = entry.translated_body;
 		if (!body.endsWith("\n")) body += "\n";
+
+		const differences = typeof entry.body === "string" ? compareBodies(entry.body, body) : [];
+		if (differences.length > 0) {
+			for (const difference of differences) warnings.push(`${filename}: ${difference}`);
+			bodyMismatchCount++;
+		}
 	}
 
 	const output =
@@ -208,8 +218,8 @@ if (!dryRun && keptFieldCount > 0) {
 	console.log(`Recorded ${keptFieldCount} fields kept as the source in ${KEEP_PATH}`);
 }
 
-// Clean up manifest, unless a file was refused and still needs it
-if (!dryRun && patchedCount > 0 && refusedCount === 0) {
+// Clean up manifest, unless a file still needs it
+if (!dryRun && patchedCount > 0 && refusedCount === 0 && bodyMismatchCount === 0) {
 	try {
 		unlinkSync(inputPath);
 		console.log(`Removed task manifest ${inputPath}`);
@@ -229,6 +239,11 @@ if (skippedCount > 0) {
 }
 if (refusedCount > 0) {
 	console.log(`Refused:  ${refusedCount} (see warnings; the manifest was kept)`);
+}
+if (bodyMismatchCount > 0) {
+	console.log(
+		`To check: ${bodyMismatchCount} patched with a body that differs from the source (see warnings; the manifest was kept)`,
+	);
 }
 
 if (warnings.length > 0) {
